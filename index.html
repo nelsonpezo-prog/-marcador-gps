@@ -100,6 +100,12 @@ ul{padding:0;margin:0}
 .modal p{margin:0 0 14px}
 .danger{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}
 footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(--line);padding-top:12px}
+.codrow{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
+.codrow input{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.codrow .pre{background:var(--soft);text-align:center;cursor:default}
+.hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;font-size:14px;color:var(--mut);margin-top:4px}
+.hint.good{color:var(--ok)}.hint.bad{color:var(--bad);font-weight:600}
+.hint button{min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:8px;background:none;color:inherit;font-weight:700}
 </style>
 </head>
 <body>
@@ -118,13 +124,16 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
     <div class="meter"><i id="mb"></i></div>
     <div id="coord" class="coord">Sin posición</div>
     <div id="gmsg" class="msg errm" hidden></div>
-    <div id="near" class="msg warnm" hidden></div>
   </section>
 
   <form id="f" novalidate>
     <div id="editBan" class="msg warnm" hidden></div>
-    <label class="lbl" for="cod">Código de la encuesta</label>
-    <input id="cod" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <label class="lbl" for="codNum">Código de la encuesta</label>
+    <div class="codrow">
+      <input id="codPre" class="pre" value="SJ-" readonly tabindex="-1" aria-label="Prefijo fijo del código">
+      <input id="codNum" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" spellcheck="false" aria-describedby="codHint">
+    </div>
+    <div id="codHint" class="hint" aria-live="polite"></div>
     <span class="lbl">Resultado del contacto</span>
     <div class="seg" id="est" role="radiogroup" aria-label="Resultado del contacto">
       <button type="button" role="radio" data-v="aplicada">Aplicada</button>
@@ -212,12 +221,11 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
     <label class="lbl" for="cEnc">Encuestador o encuestadora</label>
     <input id="cEnc" autocomplete="off">
     <div class="two">
-      <div><label class="lbl" for="cPref">Prefijo de código</label><input id="cPref" autocomplete="off" autocapitalize="characters"></div>
+      <div><label class="lbl" for="cIni">Numeración desde</label><input id="cIni" type="number" inputmode="numeric" min="1" max="99999"></div>
       <div><label class="lbl" for="cUmb">Precisión aceptable (m)</label><input id="cUmb" type="number" inputmode="numeric" min="3" max="200"></div>
       <div><label class="lbl" for="cWin">Ventana de lectura (s)</label><input id="cWin" type="number" inputmode="numeric" min="3" max="120"></div>
-      <div><label class="lbl" for="cDist">Aviso de punto cercano (m)</label><input id="cDist" type="number" inputmode="numeric" min="0" max="500"></div>
     </div>
-    <p class="note">Si varias personas encuestan, asigne un prefijo distinto a cada una (por ejemplo SJ-A- y SJ-B-) para que los códigos no se repitan al unir los datos. Al marcar, se guarda la lectura más precisa obtenida dentro de la ventana de lectura.</p>
+    <p class="note">Todos los códigos llevan el prefijo fijo SJ-. Este teléfono no permite repetir un número, pero no ve los de otros teléfonos: si varias personas encuestan, asigne a cada una un tramo (por ejemplo, desde 1, desde 201 y desde 401). Se pueden marcar varios puntos en el mismo lugar, por ejemplo, varios adultos de una vivienda. Al marcar, se guarda la lectura más precisa obtenida dentro de la ventana de lectura.</p>
     <button id="wipe" class="btn3 danger" type="button">Eliminar todos los registros de este teléfono</button>
   </section>
 
@@ -227,13 +235,18 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
 <div id="toast" class="toast" hidden><span id="tmsg"></span><button id="tund" type="button">Deshacer</button></div>
 <div id="modal" class="modal" hidden><div role="dialog" aria-modal="true" aria-labelledby="mtxt">
   <p id="mtxt"></p>
-  <div class="two"><button id="mNo" class="btn3" type="button">Cancelar</button><button id="mYes" class="btn3 danger" type="button">Eliminar todo</button></div>
+  <label class="lbl" for="mKey">Clave para borrar</label>
+  <input id="mKey" type="password" inputmode="numeric" autocomplete="off">
+  <div id="mErr" class="msg errm" role="alert" hidden></div>
+  <div class="two" style="margin-top:14px"><button id="mNo" class="btn3" type="button">Cancelar</button><button id="mYes" class="btn3 danger" type="button">Borrar</button></div>
 </div></div>
 
 <script>
 {
 const $=s=>document.querySelector(s);
 const K='mge_registros_v1',KC='mge_config_v1';
+const PREF='SJ-';     /* prefijo fijo de todos los códigos */
+const CLAVE='1234';   /* clave para borrar registros */
 const EST={aplicada:'Aplicada',incompleta:'Incompleta',rechazo:'Rechazó',sin_moradores:'Sin moradores'};
 const CON={si:'Sí',no:'No',na:'No aplica'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -243,7 +256,8 @@ const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().
 let canStore=true;
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){canStore=false;return d}}
 let R=load(K,[]);
-let cfg=Object.assign({enc:'',pref:'SJ-',umbral:20,win:15,dist:15,lastExport:0},load(KC,{}));
+let cfg=Object.assign({enc:'',ini:1,umbral:20,win:15,lastExport:0},load(KC,{}));
+delete cfg.pref;delete cfg.dist;
 function persist(){try{localStorage.setItem(K,JSON.stringify(R));localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){canStore=false}$('#warnStore').hidden=canStore}
 
 function stamp(ms){const d=new Date(ms),o=-d.getTimezoneOffset(),a=Math.abs(o);
@@ -264,9 +278,30 @@ function utm(lat,lon){
   if(lat<0)y+=10000000;
   return{zone:zone+(lat<0?'S':'N'),e:x,n:y}}
 
-function nextCode(){const p=cfg.pref||'';let m=0;
-  for(const r of R){if(r.codigo.startsWith(p)){const n=parseInt(r.codigo.slice(p.length),10);if(n>m)m=n}}
-  return p+String(m+1).padStart(3,'0')}
+/* ---------- Código: prefijo fijo + número sin repetir ---------- */
+const codeOf=n=>PREF+String(n).padStart(3,'0');
+function numOf(c){const m=/^SJ-?(\d+)$/i.exec(String(c??'').trim());return m?parseInt(m[1],10):null}
+function used(){const u=new Set();for(const r of R){if(r.id===editId)continue;const n=numOf(r.codigo);if(n!=null)u.add(n)}return u}
+function nextFree(n,u=used()){n=Math.max(1,n);while(u.has(n))n++;return n}
+function suggest(){const u=used();let m=0;for(const n of u)if(n>=cfg.ini&&n>m)m=n;return nextFree(m?m+1:cfg.ini,u)}
+function dupOf(c){const n=numOf(c),lc=c.toLowerCase();
+  return R.find(r=>r.id!==editId&&(r.codigo.toLowerCase()===lc||(n!=null&&numOf(r.codigo)===n)))||null}
+let legacy=null; /* código antiguo sin el formato SJ-número, solo al editar */
+function setNum(n){$('#codNum').value=n==null?'':String(n).padStart(3,'0');codeHint()}
+function codeHint(){
+  const h=$('#codHint'),raw=$('#codNum').value;let cls='',t;
+  const use=n=>` <button type="button" data-n="${n}">Usar ${esc(codeOf(n))}</button>`;
+  if(!raw){
+    if(editId&&legacy)t=`Se mantiene el código original ${esc(legacy)}.`;
+    else{const s=suggest();t=`Escriba el número.`+use(s)}}
+  else{const n=parseInt(raw,10),c=codeOf(n),d=n>0?dupOf(c):null;
+    if(!(n>0)){t='El número debe ser mayor que cero.';cls='bad'}
+    else if(d){t=`${esc(c)} ya está registrado (${esc(EST[d.estado])}, ${esc(d.fecha_hora.slice(0,10))}).`+use(nextFree(n));cls='bad'}
+    else if(editId&&numOf((R.find(r=>r.id===editId)||{}).codigo)===n)t=`${esc(c)} es el código actual de este registro.`;
+    else{t=`${esc(c)} disponible.`;cls='good'}}
+  h.className='hint'+(cls?' '+cls:'');h.innerHTML=t}
+$('#codNum').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,5);if(v!==e.target.value)e.target.value=v;codeHint()});
+$('#codHint').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setNum(+b.dataset.n);fmsg('')}});
 
 /* ---------- GPS ---------- */
 let wid=null,buf=[],last=null,manual=null,wake=null,editId=null,tab='registros',sel=null;
@@ -313,9 +348,7 @@ function paintGPS(){
   const b=$('#mark'),low=!!f&&f.acc!=null&&f.acc>cfg.umbral;
   if(editId){b.disabled=false;b.textContent='Guardar cambios';b.classList.remove('low')}
   else{b.disabled=!f;b.textContent=!f?'Esperando posición':low?'Marcar con precisión baja':'Marcar punto';b.classList.toggle('low',low)}
-  const nb=$('#near');nb.hidden=true;
-  if(f&&!editId&&cfg.dist>0){let best=null,d=Infinity;for(const r of R){const x=dist(f,r);if(x<d){d=x;best=r}}
-    if(best&&d<=cfg.dist){nb.hidden=false;nb.textContent=`Hay un registro a ${Math.round(d)} m (${best.codigo}, ${EST[best.estado]}). Confirme que no se trate del mismo hogar.`}}
+  /* Sin restricción ni aviso por distancia: se puede marcar en el mismo lugar que un punto anterior. */
   if(tab==='croquis')drawMap()}
 setInterval(()=>{if(wid!==null||manual)paintGPS()},1000);
 
@@ -332,9 +365,10 @@ function coordsOf(f){return{lat:+f.lat.toFixed(7),lon:+f.lon.toFixed(7),precisio
 
 $('#f').addEventListener('submit',e=>{
   e.preventDefault();
-  const cod=$('#cod').value.trim(),est=getSeg('#est'),con=getSeg('#con');
-  if(!cod)return fmsg('Ingrese el código de la encuesta.');
-  if(R.some(r=>r.codigo.toLowerCase()===cod.toLowerCase()&&r.id!==editId))return fmsg('Ese código ya está registrado. Use otro o edite el registro existente.');
+  const raw=$('#codNum').value.trim(),est=getSeg('#est'),con=getSeg('#con');let cod;
+  if(!raw){if(editId&&legacy)cod=legacy;else return fmsg('Ingrese el número de la encuesta.')}
+  else{const n=parseInt(raw,10);if(!/^\d+$/.test(raw)||!(n>0))return fmsg('El número debe ser un entero mayor que cero.');cod=codeOf(n)}
+  if(dupOf(cod)){const n=numOf(cod);return fmsg(`${cod} ya está registrado.`+(n!=null?` Use ${codeOf(nextFree(n))} o edite el registro existente.`:' Use otro número o edite el registro existente.'))}
   if(!est)return fmsg('Indique el resultado del contacto.');
   if(!con)return fmsg('Indique si hubo consentimiento informado.');
   if((est==='aplicada'||est==='incompleta')&&con!=='si')return fmsg('Una encuesta aplicada o incompleta requiere consentimiento «Sí». Si la persona no aceptó participar, registre «Rechazó».');
@@ -349,16 +383,17 @@ $('#f').addEventListener('submit',e=>{
   const now=Date.now(),r={id:uid(),codigo:cod,ts:now,fecha_hora:stamp(now),...coordsOf(f),...base,encuestador:cfg.enc};
   R.push(r);manual=null;persist();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(err){}
-  $('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');$('#cod').value=nextCode();render();
-  toast(`${cod} marcado (${f.acc==null?'coordenadas manuales':'± '+Math.round(f.acc)+' m'})`,()=>{R=R.filter(x=>x.id!==r.id);persist();$('#cod').value=cod;render()})});
+  $('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
+  toast(`${cod} marcado (${f.acc==null?'coordenadas manuales':'± '+Math.round(f.acc)+' m'})`,()=>askKey(`¿Deshacer el registro ${cod}? Se borrará. Ingrese la clave para confirmar.`,'Borrar',()=>{
+    R=R.filter(x=>x.id!==r.id);persist();if(!editId)setNum(numOf(cod));render();toast(cod+' borrado.')}))});
 
 function startEdit(id){const r=R.find(x=>x.id===id);if(!r)return;editId=id;
-  $('#cod').value=r.codigo;setSeg('#est',r.estado);setSeg('#con',r.consentimiento);$('#sec').value=r.sector||'';$('#obs').value=r.obs||'';
+  const n=numOf(r.codigo);legacy=n==null?r.codigo:null;setNum(n);setSeg('#est',r.estado);setSeg('#con',r.consentimiento);$('#sec').value=r.sector||'';$('#obs').value=r.obs||'';
   $('#editBan').textContent=`Editando ${r.codigo}. Las coordenadas no cambian salvo que marque la casilla.`;
   $('#editBan').hidden=false;$('#updWrap').hidden=false;$('#upd').checked=false;$('#cancelEdit').hidden=false;fmsg('');
   paintGPS();$('#f').scrollIntoView({behavior:'smooth',block:'start'})}
-function endEdit(){editId=null;$('#editBan').hidden=true;$('#updWrap').hidden=true;$('#cancelEdit').hidden=true;
-  $('#cod').value=nextCode();$('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');fmsg('');paintGPS()}
+function endEdit(){editId=null;legacy=null;$('#editBan').hidden=true;$('#updWrap').hidden=true;$('#cancelEdit').hidden=true;
+  setNum(suggest());$('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');fmsg('');paintGPS()}
 $('#cancelEdit').addEventListener('click',endEdit);
 function del(id){const i=R.findIndex(x=>x.id===id);if(i<0)return;const[r]=R.splice(i,1);persist();
   if(editId===id)endEdit();render();toast(r.codigo+' eliminado',()=>{R.splice(Math.min(i,R.length),0,r);persist();render()})}
@@ -390,10 +425,12 @@ function render(){
   const qy=$('#buscar').value.trim().toLowerCase();
   const L=R.filter(r=>!qy||(r.codigo+' '+(r.sector||'')+' '+(r.obs||'')).toLowerCase().includes(qy)).sort((a,b)=>b.ts-a.ts);
   $('#lista').innerHTML=L.length?L.map(item).join(''):`<li class="empty">${R.length?'Sin coincidencias.':'Aún no hay puntos. Inicie el GPS, espere una precisión aceptable y marque la primera encuesta.'}</li>`;
-  paintGPS()}
+  codeHint();paintGPS()}
 $('#buscar').addEventListener('input',render);
 $('#lista').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.ed)startEdit(b.dataset.ed);else if(b.dataset.del)del(b.dataset.del)});
+  if(b.dataset.ed)startEdit(b.dataset.ed);
+  else if(b.dataset.del){const r=R.find(x=>x.id===b.dataset.del);
+    if(r)askKey(`¿Borrar el registro ${r.codigo}? Ingrese la clave para confirmar.`,'Borrar',()=>del(r.id))}});
 
 /* ---------- Croquis ---------- */
 const COL={aplicada:'var(--ok)',incompleta:'var(--warn)',rechazo:'var(--bad)',sin_moradores:'var(--na)'};
@@ -460,7 +497,7 @@ function makeFile(kind,red){
   if(kind==='csv')return new File([csv(red)],b+'.csv',{type:'text/csv'});
   if(kind==='geojson')return new File([geojson(red)],b+'.geojson',{type:'application/geo+json'});
   if(kind==='kml')return new File([kml(red)],b+'.kml',{type:'application/vnd.google-earth.kml+xml'});
-  return new File([JSON.stringify({app:'marcador-gps-encuestas',version:1,exportado:stamp(Date.now()),config:{enc:cfg.enc,pref:cfg.pref},registros:R},null,1)],`respaldo_encuestas_${today()}.json`,{type:'application/json'})}
+  return new File([JSON.stringify({app:'marcador-gps-encuestas',version:1,exportado:stamp(Date.now()),config:{enc:cfg.enc,pref:PREF,ini:cfg.ini},registros:R},null,1)],`respaldo_encuestas_${today()}.json`,{type:'application/json'})}
 function xmsg(t){const m=$('#xmsg');m.textContent=t;m.hidden=!t}
 async function out(kind,red,share){
   if(!R.length){xmsg('No hay registros para exportar.');return}
@@ -490,27 +527,39 @@ function clean(x){
 $('#imp').addEventListener('change',async e=>{
   const fl=e.target.files&&e.target.files[0];if(!fl)return;
   try{const j=JSON.parse(await fl.text()),L=Array.isArray(j)?j:j.registros;if(!Array.isArray(L))throw new Error('no es un respaldo de esta herramienta');
-    const ids=new Set(R.map(r=>r.id)),codes=new Set(R.map(r=>r.codigo.toLowerCase()));let add=0,skip=0,dup=0;
-    for(const x of L){const r=clean(x);if(!r||ids.has(r.id)){skip++;continue}if(codes.has(r.codigo.toLowerCase()))dup++;
-      R.push(r);ids.add(r.id);codes.add(r.codigo.toLowerCase());add++}
-    persist();if(!editId)$('#cod').value=nextCode();render();xmsg(`Importados ${add} registros; omitidos ${skip} (ya existentes o inválidos).`+(dup?` Atención: ${dup} traen un código que ya existía; revíselos.`:''))}
+    const ck=c=>{const n=numOf(c);return n!=null?'#'+n:c.toLowerCase()};
+    const ids=new Set(R.map(r=>r.id)),codes=new Set(R.map(r=>ck(r.codigo)));let add=0,skip=0,dup=0;
+    for(const x of L){const r=clean(x);if(!r||ids.has(r.id)){skip++;continue}if(codes.has(ck(r.codigo)))dup++;
+      R.push(r);ids.add(r.id);codes.add(ck(r.codigo));add++}
+    persist();if(!editId)setNum(suggest());render();xmsg(`Importados ${add} registros; omitidos ${skip} (ya existentes o inválidos).`+(dup?` Atención: ${dup} traen un código que ya existía; revíselos.`:''))}
   catch(err){xmsg('No se pudo leer el archivo: '+err.message)}
   e.target.value=''});
 
 /* ---------- Ajustes ---------- */
-function fillCfg(){$('#cEnc').value=cfg.enc;$('#cPref').value=cfg.pref;$('#cUmb').value=cfg.umbral;$('#cWin').value=cfg.win;$('#cDist').value=cfg.dist}
-function numIn(id,min,max,def){const v=Number($(id).value);return isFinite(v)&&$(id).value!==''?Math.min(max,Math.max(min,v)):def}
-for(const id of['#cEnc','#cPref','#cUmb','#cWin','#cDist'])$(id).addEventListener('change',()=>{
-  const oldPref=cfg.pref;
-  cfg.enc=$('#cEnc').value.trim();cfg.pref=$('#cPref').value.trim();
-  cfg.umbral=numIn('#cUmb',3,200,20);cfg.win=numIn('#cWin',3,120,15);cfg.dist=numIn('#cDist',0,500,15);
-  fillCfg();persist();if(!editId&&cfg.pref!==oldPref)$('#cod').value=nextCode();render()});
+function fillCfg(){$('#cEnc').value=cfg.enc;$('#cIni').value=cfg.ini;$('#cUmb').value=cfg.umbral;$('#cWin').value=cfg.win}
+function numIn(id,min,max,def){const v=Number($(id).value);return isFinite(v)&&$(id).value!==''?Math.min(max,Math.max(min,Math.round(v))):def}
+for(const id of['#cEnc','#cIni','#cUmb','#cWin'])$(id).addEventListener('change',()=>{
+  const oldIni=cfg.ini;
+  cfg.enc=$('#cEnc').value.trim();cfg.ini=numIn('#cIni',1,99999,1);
+  cfg.umbral=numIn('#cUmb',3,200,20);cfg.win=numIn('#cWin',3,120,15);
+  fillCfg();persist();if(!editId&&cfg.ini!==oldIni)setNum(suggest());render()});
+
+/* ---------- Borrado con clave ---------- */
+let mAct=null;
+function askKey(text,label,act){mAct=act;$('#mtxt').textContent=text;$('#mYes').textContent=label;
+  $('#mKey').value='';$('#mErr').hidden=true;$('#modal').hidden=false;$('#mKey').focus()}
+function closeKey(){$('#modal').hidden=true;$('#mKey').value='';mAct=null}
+function confirmKey(){
+  if($('#mKey').value.trim()!==CLAVE){$('#mErr').textContent='Clave incorrecta. No se borró nada.';$('#mErr').hidden=false;$('#mKey').select();return}
+  const a=mAct;closeKey();if(a)a()}
+$('#mNo').addEventListener('click',closeKey);
+$('#mYes').addEventListener('click',confirmKey);
+$('#mKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirmKey()}});
+$('#modal').addEventListener('keydown',e=>{if(e.key==='Escape')closeKey()});
 $('#wipe').addEventListener('click',()=>{if(!R.length){toast('No hay registros que eliminar.');return}
   const pend=R.filter(r=>r.ts>cfg.lastExport).length;
-  $('#mtxt').textContent=`Se eliminarán ${R.length} registros de este teléfono.`+(pend?` ${pend} no tienen respaldo exportado.`:'')+' Esta acción no se puede deshacer.';
-  $('#modal').hidden=false;$('#mNo').focus()});
-$('#mNo').addEventListener('click',()=>{$('#modal').hidden=true});
-$('#mYes').addEventListener('click',()=>{R=[];persist();$('#modal').hidden=true;endEdit();render();toast('Registros eliminados.')});
+  askKey(`Se eliminarán ${R.length} registros de este teléfono.`+(pend?` ${pend} no tienen respaldo exportado.`:'')+' Esta acción no se puede deshacer.','Eliminar todo',
+    ()=>{R=[];persist();endEdit();render();toast('Registros eliminados.')})});
 
 /* ---------- Aviso temporal ---------- */
 let tt=null,undoFn=null;
@@ -518,7 +567,7 @@ function toast(t,u){$('#tmsg').textContent=t;undoFn=u||null;$('#tund').hidden=!u
 $('#tund').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
 
 /* ---------- Inicio ---------- */
-persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');$('#cod').value=nextCode();render();
+persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
 if(!window.isSecureContext)gmsg('Abierta así, el navegador bloqueará el GPS: la herramienta debe abrirse desde una dirección https://.');
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
