@@ -44,9 +44,10 @@ h2{font-size:17px;margin:22px 0 6px}
 .msg{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
 .warnm{border:2px solid var(--warn)}
 .errm{border:2px solid var(--bad)}
-button,input,textarea{font:inherit;font-size:16px;color:inherit}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
 button{cursor:pointer}
-input,textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+select{min-height:50px;font-weight:600}
 textarea{resize:vertical}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -189,9 +190,9 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
       <button type="button" role="radio" data-v="no">No</button>
       <button type="button" role="radio" data-v="na">No aplica</button>
     </div>
-    <label class="lbl" for="sec">Sector o localidad</label>
-    <input id="sec" list="secs" autocomplete="off">
-    <datalist id="secs"></datalist>
+    <label class="lbl" for="loc">Localidad</label>
+    <select id="loc" aria-describedby="locHint"></select>
+    <div id="locHint" class="hint" aria-live="polite"></div>
     <label class="lbl" for="obs">Observaciones (sin nombres ni datos que identifiquen a la persona)</label>
     <textarea id="obs" rows="2"></textarea>
     <label class="chk" id="updWrap" hidden><input type="checkbox" id="upd"> Reemplazar las coordenadas por la lectura actual</label>
@@ -219,7 +220,7 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
   </nav>
 
   <section class="pane" id="p-registros">
-    <input id="buscar" type="search" placeholder="Buscar por código, sector u observación" aria-label="Buscar registros">
+    <input id="buscar" type="search" placeholder="Buscar por código, localidad u observación" aria-label="Buscar registros">
     <ul id="lista"></ul>
   </section>
 
@@ -300,6 +301,12 @@ const $=s=>document.querySelector(s);
 const K='mge_registros_v1',KC='mge_config_v1';
 const PREF='SJ-';     /* prefijo fijo de todos los códigos */
 const CLAVE='1234';   /* clave para borrar registros */
+/* Localidades del marco: código, nombre, clasificación (0 urbana, 1 rural) */
+const LOCS=[['L1','SANTA JUANA',0],['L2','VILLA SAN FELIPE Y JUAN PABLO II',0],['L3','CURALÍ',1],['L4','AGUA DEL ORO',1],['L5','BALSEADERO',1],['L6','CABRERA',1],['L7','CHACAY',1],['L8','COLICO',1],['L9','COLICO ALTO',1],['L10','COLICO BAJO',1],['L11','COLICO CENTRO',1],['L12','CURAMÁVIDA',1],['L13','DIÑICO',1],['L14','EL BAJO',1],['L15','ESCUELA LOS CASTAÑOS',1],['L16','ESPIGADO',1],['L17','HUALLEREHUE',1],['L18','LA GENERALA',1],['L19','LA HUERTA',1],['L20','LAS CACHAÑAS',1],['L21','LAS CORRIENTES',1],['L22','LOS QUIQUES',1],['L23','NICODAHUE',1],['L24','PALIHUE',1],['L25','PASO HONDO',1],['L26','PODUCO ALTO',1],['L27','PODUCO BAJO',1],['L28','PULMAHUE',1],['L29','PURGATORIO',1],['L30','SAN JERÓNIMO',1],['L31','SAN JORGE',1],['L32','TANAHUILLÍN',1],['L33','TORRE DORADA',1],['L34','TRES ROSAS',1],['L35','TRICAUCO',1],['L36','VALLE HERMOSO',1],['L37','VAQUERÍA',1]];
+const LOC=Object.fromEntries(LOCS.map(([c,n,k])=>[c,{c,n,k}]));
+const CLS=['Urbana','Rural'];
+const locTxt=c=>c+' · '+LOC[c].n;
+const clsTxt=k=>k==null||!CLS[k]?'':k+' · '+CLS[k];
 const EST={aplicada:'Aplicada',incompleta:'Incompleta',rechazo:'Rechazó',sin_moradores:'Sin moradores'};
 const CON={si:'Sí',no:'No',na:'No aplica'};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -354,6 +361,15 @@ function codeHint(){
     else{t=`${esc(c)} disponible.`;cls='good'}}
   h.className='hint'+(cls?' '+cls:'');h.innerHTML=t}
 $('#codNum').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,5);if(v!==e.target.value)e.target.value=v;codeHint()});
+/* ---------- Localidad (lista del marco) ---------- */
+let locBefore=null;
+$('#loc').innerHTML='<option value="">Seleccione la localidad</option>'+[0,1].map(k=>`<optgroup label="${esc(clsTxt(k))}">`+
+  LOCS.filter(x=>x[2]===k).map(([c])=>`<option value="${c}">${esc(locTxt(c))}</option>`).join('')+'</optgroup>').join('');
+function locHint(rec){const h=$('#locHint'),l=LOC[$('#loc').value];
+  if(l){h.className='hint';h.textContent='Clasificación (marco): '+clsTxt(l.k)}
+  else if(rec&&rec.sector){h.className='hint bad';h.textContent=`Registro anterior: «${rec.sector}». Seleccione la localidad del marco.`}
+  else{h.className='hint';h.textContent='Se mantiene seleccionada para los puntos siguientes.'}}
+$('#loc').addEventListener('change',()=>{locHint();if(!editId){cfg.loc=$('#loc').value;persist()}if(LOC[$('#loc').value])fmsg('')});
 $('#codHint').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setNum(+b.dataset.n);fmsg('')}});
 
 /* ---------- GPS ---------- */
@@ -425,8 +441,9 @@ $('#f').addEventListener('submit',e=>{
   if(!est)return fmsg('Indique el resultado del contacto.');
   if(!con)return fmsg('Indique si hubo consentimiento informado.');
   if((est==='aplicada'||est==='incompleta')&&con!=='si')return fmsg('Una encuesta aplicada o incompleta requiere consentimiento «Sí». Si la persona no aceptó participar, registre «Rechazó».');
+  const lc=$('#loc').value;if(!LOC[lc])return fmsg('Seleccione la localidad.');
   fmsg('');
-  const base={codigo:cod,estado:est,consentimiento:con,sector:$('#sec').value.trim(),obs:$('#obs').value.trim()};
+  const base={codigo:cod,estado:est,consentimiento:con,loc_codigo:lc,localidad:LOC[lc].n,clasificacion:LOC[lc].k,sector:locTxt(lc),obs:$('#obs').value.trim()};
   if(editId){
     const r=R.find(x=>x.id===editId);if(!r){endEdit();return}
     const prev={...r};Object.assign(r,base,{editado:stamp(Date.now())});
@@ -441,11 +458,11 @@ $('#f').addEventListener('submit',e=>{
     R=R.filter(x=>x.id!==r.id);persist();if(!editId)setNum(numOf(cod));render();toast(cod+' borrado.')}))});
 
 function startEdit(id){const r=R.find(x=>x.id===id);if(!r)return;editId=id;
-  const n=numOf(r.codigo);legacy=n==null?r.codigo:null;setNum(n);setSeg('#est',r.estado);setSeg('#con',r.consentimiento);$('#sec').value=r.sector||'';$('#obs').value=r.obs||'';
+  const n=numOf(r.codigo);legacy=n==null?r.codigo:null;setNum(n);setSeg('#est',r.estado);setSeg('#con',r.consentimiento);if(locBefore===null)locBefore=$('#loc').value;$('#loc').value=LOC[r.loc_codigo]?r.loc_codigo:'';locHint(r);$('#obs').value=r.obs||'';
   $('#editBan').textContent=`Editando ${r.codigo}. Las coordenadas no cambian salvo que marque la casilla.`;
   $('#editBan').hidden=false;$('#updWrap').hidden=false;$('#upd').checked=false;$('#cancelEdit').hidden=false;fmsg('');
   paintGPS();$('#f').scrollIntoView({behavior:'smooth',block:'start'})}
-function endEdit(){editId=null;legacy=null;$('#editBan').hidden=true;$('#updWrap').hidden=true;$('#cancelEdit').hidden=true;
+function endEdit(){editId=null;legacy=null;if(locBefore!==null){$('#loc').value=locBefore;locBefore=null;locHint()}$('#editBan').hidden=true;$('#updWrap').hidden=true;$('#cancelEdit').hidden=true;
   setNum(suggest());$('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');fmsg('');paintGPS()}
 $('#cancelEdit').addEventListener('click',endEdit);
 function del(id){const i=R.findIndex(x=>x.id===id);if(i<0)return;const[r]=R.splice(i,1);persist();
@@ -474,7 +491,6 @@ function render(){
   $('#who').textContent=(cfg.enc?cfg.enc+' · ':'')+R.length+(R.length===1?' registro':' registros')+' · '+hoy+' hoy';
   const pend=R.filter(r=>r.ts>cfg.lastExport).length,bk=$('#bk');
   bk.textContent=pend?pend+' sin respaldo':'Respaldo al día';bk.classList.toggle('pend',pend>0);
-  $('#secs').innerHTML=[...new Set(R.map(r=>r.sector).filter(Boolean))].sort().map(s=>`<option value="${esc(s)}">`).join('');
   const qy=$('#buscar').value.trim().toLowerCase();
   const L=R.filter(r=>!qy||(r.codigo+' '+(r.sector||'')+' '+(r.obs||'')).toLowerCase().includes(qy)).sort((a,b)=>b.ts-a.ts);
   $('#lista').innerHTML=L.length?L.map(item).join(''):`<li class="empty">${R.length?'Sin coincidencias.':'Aún no hay puntos. Inicie el GPS, espere una precisión aceptable y marque la primera encuesta.'}</li>`;
@@ -528,14 +544,14 @@ const num=(v,d)=>v==null||!isFinite(v)?'':Number(v).toFixed(d).replace('.',',');
 const safe=v=>{v=String(v??'');return /^[=+\-@\t\r]/.test(v)?"'"+v:v};
 function rows(red){return R.slice().sort((a,b)=>a.ts-b.ts).map(r=>red?{...r,lat:+r.lat.toFixed(3),lon:+r.lon.toFixed(3)}:r)}
 function csv(red){
-  const H=['codigo','fecha','hora','fecha_hora_iso','estado','consentimiento','sector','encuestador','latitud','longitud','precision_m','altitud_m','metodo','lecturas','utm_huso','utm_este','utm_norte','observaciones','editado','id'];
+  const H=['codigo','fecha','hora','fecha_hora_iso','estado','consentimiento','localidad_codigo','localidad','clasificacion','clasificacion_texto','encuestador','latitud','longitud','precision_m','altitud_m','metodo','lecturas','utm_huso','utm_este','utm_norte','observaciones','editado','id'];
   const q=v=>{v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const L=rows(red).map(r=>{const u=utm(r.lat,r.lon),k=red?100:1;
-    return[safe(r.codigo),r.fecha_hora.slice(0,10),r.fecha_hora.slice(11,19),r.fecha_hora,EST[r.estado],CON[r.consentimiento],safe(r.sector),safe(r.encuestador),
+    return[safe(r.codigo),r.fecha_hora.slice(0,10),r.fecha_hora.slice(11,19),r.fecha_hora,EST[r.estado],CON[r.consentimiento],r.loc_codigo||'',safe(r.localidad||r.sector||''),r.clasificacion??'',r.clasificacion!=null?CLS[r.clasificacion]:'',safe(r.encuestador),
       num(r.lat,red?3:7),num(r.lon,red?3:7),num(r.precision_m,1),red?'':num(r.altitud_m,1),r.metodo,r.lecturas,u.zone,
       red?num(Math.round(u.e/k)*k,0):num(u.e,1),red?num(Math.round(u.n/k)*k,0):num(u.n,1),red?'':safe(r.obs),red?'':(r.editado||''),red?'':r.id].map(q).join(';')});
   return '﻿'+[H.join(';'),...L].join('\r\n')}
-function props(r,red){const p={codigo:r.codigo,fecha_hora:r.fecha_hora,estado:EST[r.estado],consentimiento:CON[r.consentimiento],sector:r.sector||'',encuestador:r.encuestador||'',precision_m:r.precision_m,metodo:r.metodo};
+function props(r,red){const p={codigo:r.codigo,fecha_hora:r.fecha_hora,estado:EST[r.estado],consentimiento:CON[r.consentimiento],localidad_codigo:r.loc_codigo||'',localidad:r.localidad||r.sector||'',clasificacion:r.clasificacion??null,clasificacion_texto:r.clasificacion!=null?CLS[r.clasificacion]:'',encuestador:r.encuestador||'',precision_m:r.precision_m,metodo:r.metodo};
   if(!red)Object.assign(p,{altitud_m:r.altitud_m,lecturas:r.lecturas,observaciones:r.obs||'',id:r.id});return p}
 function geojson(red){return JSON.stringify({type:'FeatureCollection',name:'encuestas',
   features:rows(red).map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lon,r.lat]},properties:props(r,red)}))},null,1)}
@@ -576,6 +592,7 @@ function clean(x){
   const r={id:String(x.id),codigo:String(x.codigo||'s/c'),ts:Number(x.ts)||0,fecha_hora:String(x.fecha_hora||stamp(Number(x.ts)||0)),lat,lon,
     precision_m:n(x.precision_m),altitud_m:n(x.altitud_m),metodo:x.metodo==='manual'?'manual':'GPS',lecturas:Number(x.lecturas)||0,
     estado:x.estado,consentimiento:CON[x.consentimiento]?x.consentimiento:'na',sector:String(x.sector||''),obs:String(x.obs||''),encuestador:String(x.encuestador||'')};
+  if(LOC[x.loc_codigo]){const l=LOC[x.loc_codigo];Object.assign(r,{loc_codigo:l.c,localidad:l.n,clasificacion:l.k,sector:locTxt(l.c)})}
   if(x.editado)r.editado=String(x.editado);return r}
 $('#imp').addEventListener('change',async e=>{
   const fl=e.target.files&&e.target.files[0];if(!fl)return;
@@ -625,9 +642,9 @@ function buildList(){
   const now=stamp(Date.now());
   $('#lstMeta').textContent=`Generado el ${now.slice(0,10)} a las ${now.slice(11,16)}`+(cfg.enc?` · ${cfg.enc}`:'')+
     ` · ${R.length} ${R.length===1?'registro':'registros'} (`+Object.keys(c).map(k=>`${EST[k]}: ${c[k]}`).join(' · ')+')';
-  const H=['N.º','Código','Fecha','Hora','Resultado','Consentimiento','Sector','Latitud','Longitud','Precisión','Encuestador','Observaciones'];
+  const H=['N.º','Código','Fecha','Hora','Resultado','Consentimiento','Localidad','Clasificación','Latitud','Longitud','Precisión','Encuestador','Observaciones'];
   $('#lstTab').innerHTML=L.length
-    ?`<thead><tr>${H.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>`+L.map((r,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(r.codigo)}</b></td><td>${esc(r.fecha_hora.slice(0,10))}</td><td>${esc(r.fecha_hora.slice(11,16))}</td><td><span class="chip ${esc(r.estado)}">${esc(EST[r.estado])}</span></td><td>${esc(CON[r.consentimiento]||'')}</td><td class="wr">${esc(r.sector||'')}</td><td>${r.lat.toFixed(6)}</td><td>${r.lon.toFixed(6)}</td><td>${r.precision_m==null?'manual':'± '+Math.round(r.precision_m)+' m'}</td><td>${esc(r.encuestador||'')}</td><td class="ob">${esc(r.obs||'')}</td></tr>`).join('')+'</tbody>'
+    ?`<thead><tr>${H.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>`+L.map((r,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(r.codigo)}</b></td><td>${esc(r.fecha_hora.slice(0,10))}</td><td>${esc(r.fecha_hora.slice(11,16))}</td><td><span class="chip ${esc(r.estado)}">${esc(EST[r.estado])}</span></td><td>${esc(CON[r.consentimiento]||'')}</td><td class="wr">${esc(r.sector||'')}</td><td>${esc(clsTxt(r.clasificacion))}</td><td>${r.lat.toFixed(6)}</td><td>${r.lon.toFixed(6)}</td><td>${r.precision_m==null?'manual':'± '+Math.round(r.precision_m)+' m'}</td><td>${esc(r.encuestador||'')}</td><td class="ob">${esc(r.obs||'')}</td></tr>`).join('')+'</tbody>'
     :'<tbody><tr><td class="empty">No hay registros guardados en este teléfono.</td></tr></tbody>';
   $('#lstOrd').textContent=lstOrd==='fecha'?'Ordenar por código':'Ordenar por fecha';
   $('#lstPrint').disabled=!L.length}
@@ -647,6 +664,7 @@ function toast(t,u){$('#tmsg').textContent=t;undoFn=u||null;$('#tund').hidden=!u
 $('#tund').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
 
 /* ---------- Inicio ---------- */
+if(LOC[cfg.loc])$('#loc').value=cfg.loc;locHint();
 persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
 if(!window.isSecureContext)gmsg('Abierta así, el navegador bloqueará el GPS: la herramienta debe abrirse desde una dirección https://.');
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
