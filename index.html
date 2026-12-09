@@ -106,12 +106,54 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
 .hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;font-size:14px;color:var(--mut);margin-top:4px}
 .hint.good{color:var(--ok)}.hint.bad{color:var(--bad);font-weight:600}
 .hint button{min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:8px;background:none;color:inherit;font-weight:700}
+.side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;background:transparent;font-size:15px;font-weight:700}
+.ib svg{flex:none}
+.lst{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.lst-in{max-width:1100px;margin:0 auto;padding:0 16px 40px}
+.lst-bar{position:sticky;top:0;background:var(--bg);display:flex;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);z-index:1}
+.lst-bar h2{flex:1;margin:0;font-size:19px}
+.lst-act{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.lst-act button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:700}
+.lst-act button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lst-meta{font-size:14px;color:var(--mut);margin:10px 0 0}
+.tw{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px}
+.lt{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.lt th,.lt td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+.lt th{background:var(--soft);font-size:12px;position:sticky;top:0}
+.lt td.wr{white-space:normal;min-width:9em}
+.lt td.ob{white-space:normal;min-width:16em}
+.lt td.n{text-align:right;color:var(--mut)}
+.prt-only{display:none}
+@media print{
+  @page{size:landscape;margin:12mm}
+  body{background:#fff;color:#000;overflow:visible!important}
+  body.lo>*:not(#lst){display:none!important}
+  .lst{position:static;overflow:visible;background:#fff}
+  .lst-in{max-width:none;padding:0}
+  .lst-bar{position:static;border-bottom:2px solid #000}
+  .lst-act,.lst-bar button{display:none!important}
+  .prt-only{display:block}
+  .lst-in>.note{display:none}
+  .tw{overflow:visible;border:0;border-radius:0}
+  .lt{font-size:9pt}
+  .lt th{position:static;background:#eee}
+  .lt th,.lt td{border:1px solid #999;padding:3px 5px}
+  .lt td.wr{min-width:0}.lt td.ob{min-width:12em}
+  .lt tr{break-inside:avoid}
+  .lt thead{display:table-header-group}
+  .chip{border:0;padding:0;color:#000!important}
+  .lst-meta{color:#000}
+}
 </style>
 </head>
 <body>
 <header class="top">
   <div><h1>Marcador GPS de encuestas</h1><p id="who" class="mut">Sin registros</p></div>
-  <div id="bk" class="bk">Respaldo al día</div>
+  <div class="side">
+    <div id="bk" class="bk">Respaldo al día</div>
+    <button id="lstBtn" class="ib" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg>Listado</button>
+  </div>
 </header>
 <main class="wrap">
   <div id="warnStore" class="msg errm" hidden>Este navegador no permite guardar datos (¿modo incógnito?). Los puntos se perderán al cerrar la página: exporte después de cada encuesta o abra la herramienta en una ventana normal.</div>
@@ -232,6 +274,17 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
   <footer>Los datos quedan solo en este teléfono hasta que se exportan. La ubicación de un hogar es un dato personal: no registre nombres, RUT ni direcciones en las observaciones, y respalde al final de cada jornada.</footer>
 </main>
 
+<div id="lst" class="lst" role="dialog" aria-modal="true" aria-labelledby="lstTit" hidden><div class="lst-in">
+  <div class="lst-bar"><h2 id="lstTit">Listado de registros</h2><button id="lstClose" class="ib" type="button">Cerrar</button></div>
+  <div class="lst-act">
+    <button id="lstPrint" class="main" type="button">Imprimir o guardar PDF</button>
+    <button id="lstOrd" type="button">Ordenar por fecha</button>
+  </div>
+  <p id="lstMeta" class="lst-meta"></p>
+  <p class="lst-meta prt-only">Uso interno del equipo de terreno: contiene ubicaciones exactas de viviendas. No difundir.</p>
+  <div class="tw"><table class="lt" id="lstTab"></table></div>
+  <p class="note">Uso interno: el listado contiene ubicaciones exactas de viviendas. Para enviar los datos, use la pestaña Exportar.</p>
+</div></div>
 <div id="toast" class="toast" hidden><span id="tmsg"></span><button id="tund" type="button">Deshacer</button></div>
 <div id="modal" class="modal" hidden><div role="dialog" aria-modal="true" aria-labelledby="mtxt">
   <p id="mtxt"></p>
@@ -560,6 +613,33 @@ $('#wipe').addEventListener('click',()=>{if(!R.length){toast('No hay registros q
   const pend=R.filter(r=>r.ts>cfg.lastExport).length;
   askKey(`Se eliminarán ${R.length} registros de este teléfono.`+(pend?` ${pend} no tienen respaldo exportado.`:'')+' Esta acción no se puede deshacer.','Eliminar todo',
     ()=>{R=[];persist();endEdit();render();toast('Registros eliminados.')})});
+
+/* ---------- Listado ---------- */
+let lstOrd='codigo';
+function byCode(a,b){const x=numOf(a.codigo),y=numOf(b.codigo);
+  if(x!=null&&y!=null&&x!==y)return x-y;if(x==null&&y!=null)return 1;if(y==null&&x!=null)return -1;
+  return a.codigo.localeCompare(b.codigo)||a.ts-b.ts}
+function buildList(){
+  const L=R.slice().sort(lstOrd==='fecha'?(a,b)=>a.ts-b.ts:byCode);
+  const c={aplicada:0,incompleta:0,rechazo:0,sin_moradores:0};for(const r of R)c[r.estado]=(c[r.estado]||0)+1;
+  const now=stamp(Date.now());
+  $('#lstMeta').textContent=`Generado el ${now.slice(0,10)} a las ${now.slice(11,16)}`+(cfg.enc?` · ${cfg.enc}`:'')+
+    ` · ${R.length} ${R.length===1?'registro':'registros'} (`+Object.keys(c).map(k=>`${EST[k]}: ${c[k]}`).join(' · ')+')';
+  const H=['N.º','Código','Fecha','Hora','Resultado','Consentimiento','Sector','Latitud','Longitud','Precisión','Encuestador','Observaciones'];
+  $('#lstTab').innerHTML=L.length
+    ?`<thead><tr>${H.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>`+L.map((r,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(r.codigo)}</b></td><td>${esc(r.fecha_hora.slice(0,10))}</td><td>${esc(r.fecha_hora.slice(11,16))}</td><td><span class="chip ${esc(r.estado)}">${esc(EST[r.estado])}</span></td><td>${esc(CON[r.consentimiento]||'')}</td><td class="wr">${esc(r.sector||'')}</td><td>${r.lat.toFixed(6)}</td><td>${r.lon.toFixed(6)}</td><td>${r.precision_m==null?'manual':'± '+Math.round(r.precision_m)+' m'}</td><td>${esc(r.encuestador||'')}</td><td class="ob">${esc(r.obs||'')}</td></tr>`).join('')+'</tbody>'
+    :'<tbody><tr><td class="empty">No hay registros guardados en este teléfono.</td></tr></tbody>';
+  $('#lstOrd').textContent=lstOrd==='fecha'?'Ordenar por código':'Ordenar por fecha';
+  $('#lstPrint').disabled=!L.length}
+function openList(){buildList();$('#lst').hidden=false;document.body.classList.add('lo');document.body.style.overflow='hidden';
+  try{history.pushState({lst:1},'')}catch(e){}$('#lstClose').focus()}
+function hideList(){$('#lst').hidden=true;document.body.classList.remove('lo');document.body.style.overflow='';$('#lstBtn').focus()}
+$('#lstBtn').addEventListener('click',openList);
+$('#lstClose').addEventListener('click',()=>{if(history.state&&history.state.lst)history.back();else hideList()});
+addEventListener('popstate',()=>{if(!$('#lst').hidden)hideList()});
+$('#lst').addEventListener('keydown',e=>{if(e.key==='Escape')$('#lstClose').click()});
+$('#lstOrd').addEventListener('click',()=>{lstOrd=lstOrd==='fecha'?'codigo':'fecha';buildList()});
+$('#lstPrint').addEventListener('click',()=>window.print());
 
 /* ---------- Aviso temporal ---------- */
 let tt=null,undoFn=null;
