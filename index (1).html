@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ff5a1f">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Marcador GPS de encuestas</title>
+<style>
+/* VOICE: herramienta de terreno, sobria y legible a pleno sol
+   IDEA: libreta de campo con cinta de marcación naranja
+   PICTURE: la lectura GPS en vivo, en cifras grandes
+   COLOUR/TYPE: blanco, negro y naranja cinta; sans del sistema con cifras tabulares
+   LAYOUT: una columna, manejable con una mano */
+:root{color-scheme:light dark;--bg:#fff;--ink:#141414;--mut:#5b6168;--line:#d9dde1;--soft:#f3f4f5;--acc:#ff5a1f;
+--ok:#1d7f46;--bad:#c0362c;--warn:#9a6400;--na:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1112;--ink:#eef0f1;--mut:#a3a9b0;--line:#2f353a;--soft:#1a1d20;
+--ok:#4cc47f;--bad:#ff7a6e;--warn:#f2b84b;--na:#9aa1ab}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.top{max-width:640px;margin:0 auto;padding:14px 16px 8px;border-top:6px solid var(--acc);display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+h1{font-size:22px;line-height:1.15;margin:0}
+h2{font-size:17px;margin:22px 0 6px}
+.mut{color:var(--mut);font-size:14px;margin:2px 0 0}
+.bk{flex:none;font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.bk.pend{background:var(--acc);border-color:var(--acc);color:#111;font-weight:700}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px 110px}
+.gps{background:var(--soft);border-radius:14px;padding:16px;margin-top:6px}
+.gpsrow{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.lbl{display:block;font-size:13px;color:var(--mut);margin:16px 0 6px}
+.gps .lbl{margin-top:0}
+.acc{font-size:clamp(40px,13vw,58px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.q{font-size:15px;font-weight:600;margin-top:6px}
+.q.ok{color:var(--ok)}.q.mid{color:var(--warn)}.q.bad{color:var(--bad)}
+.meter{height:8px;background:var(--line);border-radius:4px;margin:14px 0 10px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--mut);transition:width .4s}
+.meter i.ok{background:var(--ok)}.meter i.mid{background:var(--warn)}.meter i.bad{background:var(--bad)}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+.coord{font-variant-numeric:tabular-nums;font-size:15px}
+.msg{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);margin-top:10px}
+.warnm{border:2px solid var(--warn)}
+.errm{border:2px solid var(--bad)}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+select{min-height:50px;font-weight:600}
+textarea{resize:vertical}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.seg.s3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.seg button{min-height:48px;border:1px solid var(--line);background:var(--bg);border-radius:10px;font-weight:600;padding:4px 6px}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn{width:100%;min-height:62px;margin-top:20px;border:0;border-radius:12px;background:var(--acc);color:#111;font-size:19px;font-weight:800}
+.btn:disabled{background:var(--line);color:var(--mut);cursor:default}
+.btn.low{background:repeating-linear-gradient(-45deg,var(--acc) 0 14px,#ffb594 14px 28px)}
+.btn2{min-height:48px;padding:0 18px;border-radius:10px;border:2px solid var(--ink);background:transparent;font-weight:700}
+.btn2.on{background:var(--ink);color:var(--bg)}
+.btn3{width:100%;min-height:48px;margin-top:8px;border:1px solid var(--line);background:transparent;border-radius:10px;font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;margin-top:14px;font-size:15px}
+.chk input{width:22px;height:22px;flex:none}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+summary{min-height:44px;display:flex;align-items:center;color:var(--mut);cursor:pointer}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0 0}
+.stats div{border-top:3px solid var(--line);padding-top:6px}
+.stats b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:12px;color:var(--mut)}
+.stats .aplicada{border-color:var(--ok)}.stats .incompleta{border-color:var(--warn)}.stats .rechazo{border-color:var(--bad)}.stats .sin_moradores{border-color:var(--na)}
+.tabs{display:flex;gap:2px;margin:26px 0 12px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{flex:none;min-height:46px;padding:0 14px;border:0;background:none;border-bottom:3px solid transparent;font-weight:600;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+ul{padding:0;margin:0}
+.rec{list-style:none;border-bottom:1px solid var(--line);padding:12px 0}
+.rh{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rh b{font-size:17px}
+.tm{margin-left:auto;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;border:1.5px solid currentColor}
+.chip.aplicada{color:var(--ok)}.chip.incompleta{color:var(--warn)}.chip.rechazo{color:var(--bad)}.chip.sin_moradores{color:var(--na)}
+.rm{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ro{font-size:14px;margin-top:2px;overflow-wrap:anywhere}
+.ra{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.ra a,.ra button,.xb{min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:none;color:inherit;text-decoration:none;font-size:15px}
+.empty{color:var(--mut);padding:18px 0}
+.fig{position:relative;height:min(68vh,460px);border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.pv{position:relative;height:clamp(220px,40vh,320px);border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.pvt{position:absolute;inset:0}
+.pvt img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-select:none}
+.pv>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pvx{font:700 12px system-ui,-apple-system,sans-serif;fill:#111;stroke:#fff;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.pvz{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
+.pvz button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:700;line-height:1;padding:0}
+.pvz button:disabled{opacity:.4;cursor:default}
+.pvs{position:absolute;left:8px;top:8px;right:62px;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.pva{position:absolute;right:0;bottom:0;font-size:10px;line-height:1.3;padding:2px 6px;background:rgba(255,255,255,.8);color:#222;border-top-left-radius:6px}
+.pva a{color:inherit}
+.seg.pvl{margin-top:8px}
+.seg.pvl button{min-height:44px;font-size:15px}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.xg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.xb{width:100%;font-weight:600}
+.xb.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.note{font-size:14px;color:var(--mut)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(16px,env(safe-area-inset-bottom));width:min(92vw,560px);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:9}
+.toast span{flex:1;font-size:15px}
+.toast button{min-height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--acc);color:#111;font-weight:700}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:16px;z-index:10}
+.modal>div{background:var(--bg);border-radius:14px;padding:20px;max-width:420px;width:100%}
+.modal p{margin:0 0 14px}
+.danger{background:var(--bad)!important;color:#fff!important;border-color:var(--bad)!important}
+footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(--line);padding-top:12px}
+.codrow{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px}
+.codrow input{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.codrow .pre{background:var(--soft);text-align:center;cursor:default}
+.hint{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:44px;font-size:14px;color:var(--mut);margin-top:4px}
+.hint.good{color:var(--ok)}.hint.bad{color:var(--bad);font-weight:600}
+.hint button{min-height:44px;padding:0 14px;border:1.5px solid currentColor;border-radius:8px;background:none;color:inherit;font-weight:700}
+.side{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.ib{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;background:transparent;font-size:15px;font-weight:700}
+.ib svg{flex:none}
+.lst{position:fixed;inset:0;z-index:8;background:var(--bg);overflow:auto;-webkit-overflow-scrolling:touch}
+.lst-in{max-width:1100px;margin:0 auto;padding:0 16px 40px}
+.lst-bar{position:sticky;top:0;background:var(--bg);display:flex;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);z-index:1}
+.lst-bar h2{flex:1;margin:0;font-size:19px}
+.lst-act{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.lst-act button{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:none;font-weight:700}
+.lst-act button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lst-meta{font-size:14px;color:var(--mut);margin:10px 0 0}
+.tw{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:10px}
+.lt{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.lt th,.lt td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+.lt th{background:var(--soft);font-size:12px;position:sticky;top:0}
+.lt td.wr{white-space:normal;min-width:9em}
+.lt td.ob{white-space:normal;min-width:16em}
+.lt td.n{text-align:right;color:var(--mut)}
+.prt-only{display:none}
+@media print{
+  @page{size:landscape;margin:12mm}
+  body{background:#fff;color:#000;overflow:visible!important}
+  body.lo>*:not(#lst){display:none!important}
+  .lst{position:static;overflow:visible;background:#fff}
+  .lst-in{max-width:none;padding:0}
+  .lst-bar{position:static;border-bottom:2px solid #000}
+  .lst-act,.lst-bar button{display:none!important}
+  .prt-only{display:block}
+  .lst-in>.note{display:none}
+  .tw{overflow:visible;border:0;border-radius:0}
+  .lt{font-size:9pt}
+  .lt th{position:static;background:#eee}
+  .lt th,.lt td{border:1px solid #999;padding:3px 5px}
+  .lt td.wr{min-width:0}.lt td.ob{min-width:12em}
+  .lt tr{break-inside:avoid}
+  .lt thead{display:table-header-group}
+  .chip{border:0;padding:0;color:#000!important}
+  .lst-meta{color:#000}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Marcador GPS de encuestas</h1><p id="who" class="mut">Sin registros</p></div>
+  <div class="side">
+    <div id="bk" class="bk">Respaldo al día</div>
+    <button id="lstBtn" class="ib" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.6" fill="currentColor"/><circle cx="4.5" cy="12" r="1.6" fill="currentColor"/><circle cx="4.5" cy="18" r="1.6" fill="currentColor"/></svg>Listado</button>
+  </div>
+</header>
+<main class="wrap">
+  <div id="warnStore" class="msg errm" hidden>Este navegador no permite guardar datos (¿modo incógnito?). Los puntos se perderán al cerrar la página: exporte después de cada encuesta o abra la herramienta en una ventana normal.</div>
+
+  <section class="gps" aria-live="polite">
+    <div class="gpsrow">
+      <div><span class="lbl">Precisión de la posición</span><div id="acc" class="acc">—</div><div id="q" class="q">GPS detenido</div></div>
+      <button id="gpsBtn" class="btn2" type="button">Iniciar GPS</button>
+    </div>
+    <div class="meter"><i id="mb"></i></div>
+    <div id="coord" class="coord">Sin posición</div>
+    <div id="gmsg" class="msg errm" hidden></div>
+  </section>
+
+  <form id="f" novalidate>
+    <div id="editBan" class="msg warnm" hidden></div>
+    <label class="lbl" for="codNum">Código de la encuesta</label>
+    <div class="codrow">
+      <input id="codPre" class="pre" value="SJ-" readonly tabindex="-1" aria-label="Prefijo fijo del código">
+      <input id="codNum" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" spellcheck="false" aria-describedby="codHint">
+    </div>
+    <div id="codHint" class="hint" aria-live="polite"></div>
+    <span class="lbl">Resultado del contacto</span>
+    <div class="seg" id="est" role="radiogroup" aria-label="Resultado del contacto">
+      <button type="button" role="radio" data-v="aplicada">Aplicada</button>
+      <button type="button" role="radio" data-v="incompleta">Incompleta</button>
+      <button type="button" role="radio" data-v="rechazo">Rechazó</button>
+      <button type="button" role="radio" data-v="sin_moradores">Sin moradores</button>
+    </div>
+    <span class="lbl">Consentimiento informado</span>
+    <div class="seg s3" id="con" role="radiogroup" aria-label="Consentimiento informado">
+      <button type="button" role="radio" data-v="si">Sí</button>
+      <button type="button" role="radio" data-v="no">No</button>
+      <button type="button" role="radio" data-v="na">No aplica</button>
+    </div>
+    <label class="lbl" for="loc">Localidad</label>
+    <select id="loc" aria-describedby="locHint"></select>
+    <div id="locHint" class="hint" aria-live="polite"></div>
+    <label class="lbl" for="obs">Observaciones (sin nombres ni datos que identifiquen a la persona)</label>
+    <textarea id="obs" rows="2"></textarea>
+    <label class="chk" id="updWrap" hidden><input type="checkbox" id="upd"> Reemplazar las coordenadas por la lectura actual</label>
+    <span id="pvTit" class="lbl">Vista previa del punto a marcar</span>
+    <div id="pv" class="pv">
+      <div id="pvT" class="pvt"></div>
+      <svg id="pvG" role="img" aria-label="Vista previa del punto a marcar"></svg>
+      <div id="pvS" class="pvs" hidden>Sin conexión: mapa sin fondo.</div>
+      <div class="pvz"><button type="button" id="pvIn" aria-label="Acercar">+</button><button type="button" id="pvOut" aria-label="Alejar">−</button></div>
+      <div id="pvA" class="pva"></div>
+    </div>
+    <div class="seg s3 pvl" id="pvL" role="radiogroup" aria-label="Fondo de la vista previa">
+      <button type="button" role="radio" data-v="sat">Satélite</button>
+      <button type="button" role="radio" data-v="osm">Calles</button>
+      <button type="button" role="radio" data-v="no">Sin fondo</button>
+    </div>
+    <div id="fmsg" class="msg errm" role="alert" hidden></div>
+    <button id="mark" class="btn" type="submit" disabled>Esperando posición</button>
+    <button id="cancelEdit" class="btn3" type="button" hidden>Cancelar edición</button>
+  </form>
+
+  <div class="stats" id="stats"></div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-t="registros" aria-selected="true">Registros</button>
+    <button type="button" role="tab" data-t="croquis" aria-selected="false">Croquis</button>
+    <button type="button" role="tab" data-t="exportar" aria-selected="false">Exportar</button>
+    <button type="button" role="tab" data-t="ajustes" aria-selected="false">Ajustes</button>
+  </nav>
+
+  <section class="pane" id="p-registros">
+    <input id="buscar" type="search" placeholder="Buscar por código, localidad u observación" aria-label="Buscar registros">
+    <ul id="lista"></ul>
+  </section>
+
+  <section class="pane" id="p-croquis" hidden>
+    <div class="fig"><svg id="map" role="img" aria-label="Croquis de los puntos marcados"></svg></div>
+    <div class="leg"><span><i style="background:var(--ok)"></i>Aplicada</span><span><i style="background:var(--warn)"></i>Incompleta</span><span><i style="background:var(--bad)"></i>Rechazó</span><span><i style="background:var(--na)"></i>Sin moradores</span><span><i style="background:var(--acc)"></i>Posición actual</span></div>
+    <p id="selInfo" class="note">Toque un punto para ver su código. El croquis funciona sin internet; el círculo tenue indica la precisión de cada lectura.</p>
+  </section>
+
+  <section class="pane" id="p-exportar" hidden>
+    <h2>Archivos completos (uso interno)</h2>
+    <p class="note">Coordenadas exactas y observaciones. Guárdelos en un lugar protegido.</p>
+    <div class="xg">
+      <button class="xb main" type="button" data-x="json">Respaldo (.json)</button>
+      <button class="xb" type="button" data-x="csv">Excel (.csv)</button>
+      <button class="xb" type="button" data-x="geojson">QGIS / ArcGIS (.geojson)</button>
+      <button class="xb" type="button" data-x="kml">Google Earth (.kml)</button>
+    </div>
+    <div id="shareRow" hidden>
+      <h2>Enviar desde el teléfono</h2>
+      <div class="xg">
+        <button class="xb" type="button" data-s="json">Compartir respaldo</button>
+        <button class="xb" type="button" data-s="csv">Compartir Excel</button>
+      </div>
+    </div>
+    <h2>Versión para compartir o publicar</h2>
+    <p class="note">Coordenadas redondeadas a 3 decimales (unos 100 m), sin altitud, observaciones ni identificador interno. En sectores con pocas viviendas, 100 m pueden seguir apuntando a un hogar: para la tesis conviene mapear por sector.</p>
+    <div class="xg">
+      <button class="xb" type="button" data-x="csv" data-r="1">Excel reducido</button>
+      <button class="xb" type="button" data-x="geojson" data-r="1">GeoJSON reducido</button>
+    </div>
+    <h2>Unir datos de otro teléfono</h2>
+    <p class="note">Importe un respaldo .json de otro encuestador o de este mismo equipo. Los registros repetidos se omiten.</p>
+    <label class="xb" for="imp" style="width:auto;display:inline-flex">Importar respaldo…</label>
+    <input id="imp" type="file" accept=".json,application/json" hidden>
+    <div id="xmsg" class="msg" hidden></div>
+    <p class="note">El CSV usa punto y coma y coma decimal, como Excel en español. Incluye coordenadas UTM (WGS84) calculadas en el huso que corresponde a cada punto.</p>
+  </section>
+
+  <section class="pane" id="p-ajustes" hidden>
+    <label class="lbl" for="cEnc">Encuestador o encuestadora</label>
+    <input id="cEnc" autocomplete="off">
+    <div class="two">
+      <div><label class="lbl" for="cIni">Numeración desde</label><input id="cIni" type="number" inputmode="numeric" min="1" max="99999"></div>
+      <div><label class="lbl" for="cUmb">Precisión aceptable (m)</label><input id="cUmb" type="number" inputmode="numeric" min="3" max="200"></div>
+      <div><label class="lbl" for="cWin">Ventana de lectura (s)</label><input id="cWin" type="number" inputmode="numeric" min="3" max="120"></div>
+    </div>
+    <p class="note">Todos los códigos llevan el prefijo fijo SJ-. Este teléfono no permite repetir un número, pero no ve los de otros teléfonos: si varias personas encuestan, asigne a cada una un tramo (por ejemplo, desde 1, desde 201 y desde 401). Se pueden marcar varios puntos en el mismo lugar, por ejemplo, varios adultos de una vivienda. Al marcar, se guarda la lectura más precisa obtenida dentro de la ventana de lectura.</p>
+    <p class="note">La vista previa con fondo «Satélite» o «Calles» descarga imágenes de la zona desde servidores externos (Esri u OpenStreetMap), que pueden registrar el sector consultado. Con «Sin fondo» no sale ningún dato del teléfono.</p>
+    <button id="wipe" class="btn3 danger" type="button">Eliminar todos los registros de este teléfono</button>
+  </section>
+
+  <footer>Los datos quedan solo en este teléfono hasta que se exportan. La ubicación de un hogar es un dato personal: no registre nombres, RUT ni direcciones en las observaciones, y respalde al final de cada jornada.</footer>
+</main>
+
+<div id="lst" class="lst" role="dialog" aria-modal="true" aria-labelledby="lstTit" hidden><div class="lst-in">
+  <div class="lst-bar"><h2 id="lstTit">Listado de registros</h2><button id="lstClose" class="ib" type="button">Cerrar</button></div>
+  <div class="lst-act">
+    <button id="lstPrint" class="main" type="button">Imprimir o guardar PDF</button>
+    <button id="lstOrd" type="button">Ordenar por fecha</button>
+  </div>
+  <p id="lstMeta" class="lst-meta"></p>
+  <p class="lst-meta prt-only">Uso interno del equipo de terreno: contiene ubicaciones exactas de viviendas. No difundir.</p>
+  <div class="tw"><table class="lt" id="lstTab"></table></div>
+  <p class="note">Uso interno: el listado contiene ubicaciones exactas de viviendas. Para enviar los datos, use la pestaña Exportar.</p>
+</div></div>
+<div id="toast" class="toast" hidden><span id="tmsg"></span><button id="tund" type="button">Deshacer</button></div>
+<div id="modal" class="modal" hidden><div role="dialog" aria-modal="true" aria-labelledby="mtxt">
+  <p id="mtxt"></p>
+  <label class="lbl" for="mKey">Clave para borrar</label>
+  <input id="mKey" type="password" inputmode="numeric" autocomplete="off">
+  <div id="mErr" class="msg errm" role="alert" hidden></div>
+  <div class="two" style="margin-top:14px"><button id="mNo" class="btn3" type="button">Cancelar</button><button id="mYes" class="btn3 danger" type="button">Borrar</button></div>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const K='mge_registros_v1',KC='mge_config_v1';
+const PREF='SJ-';     /* prefijo fijo de todos los códigos */
+const CLAVE='1234';   /* clave para borrar registros */
+/* Localidades del marco: código, nombre, clasificación (0 urbana, 1 rural) */
+const LOCS=[['L1','SANTA JUANA',0],['L2','VILLA SAN FELIPE Y JUAN PABLO II',0],['L3','CURALÍ',1],['L4','AGUA DEL ORO',1],['L5','BALSEADERO',1],['L6','CABRERA',1],['L7','CHACAY',1],['L8','COLICO',1],['L9','COLICO ALTO',1],['L10','COLICO BAJO',1],['L11','COLICO CENTRO',1],['L12','CURAMÁVIDA',1],['L13','DIÑICO',1],['L14','EL BAJO',1],['L15','ESCUELA LOS CASTAÑOS',1],['L16','ESPIGADO',1],['L17','HUALLEREHUE',1],['L18','LA GENERALA',1],['L19','LA HUERTA',1],['L20','LAS CACHAÑAS',1],['L21','LAS CORRIENTES',1],['L22','LOS QUIQUES',1],['L23','NICODAHUE',1],['L24','PALIHUE',1],['L25','PASO HONDO',1],['L26','PODUCO ALTO',1],['L27','PODUCO BAJO',1],['L28','PULMAHUE',1],['L29','PURGATORIO',1],['L30','SAN JERÓNIMO',1],['L31','SAN JORGE',1],['L32','TANAHUILLÍN',1],['L33','TORRE DORADA',1],['L34','TRES ROSAS',1],['L35','TRICAUCO',1],['L36','VALLE HERMOSO',1],['L37','VAQUERÍA',1]];
+const LOC=Object.fromEntries(LOCS.map(([c,n,k])=>[c,{c,n,k}]));
+const CLS=['Urbana','Rural'];
+const locTxt=c=>c+' · '+LOC[c].n;
+const clsTxt=k=>k==null||!CLS[k]?'':k+' · '+CLS[k];
+const EST={aplicada:'Aplicada',incompleta:'Incompleta',rechazo:'Rechazó',sin_moradores:'Sin moradores'};
+const CON={si:'Sí',no:'No',na:'No aplica'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+
+let canStore=true;
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){canStore=false;return d}}
+let R=load(K,[]);
+let cfg=Object.assign({enc:'',ini:1,umbral:20,win:15,lastExport:0,pvZ:18,pvL:'sat'},load(KC,{}));
+delete cfg.pref;delete cfg.dist;
+function persist(){try{localStorage.setItem(K,JSON.stringify(R));localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){canStore=false}$('#warnStore').hidden=canStore}
+
+function stamp(ms){const d=new Date(ms),o=-d.getTimezoneOffset(),a=Math.abs(o);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${o>=0?'+':'-'}${pad(Math.floor(a/60))}:${pad(a%60)}`}
+const today=()=>stamp(Date.now()).slice(0,10);
+
+function dist(a,b){const r=Math.PI/180,dLat=(b.lat-a.lat)*r,dLon=(b.lon-a.lon)*r;
+  const h=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLon/2)**2;return 2*6371008.8*Math.asin(Math.min(1,Math.sqrt(h)))}
+
+function utm(lat,lon){
+  const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2),e4=e2*e2,e6=e4*e2,r=Math.PI/180;
+  const zone=Math.floor((lon+180)/6)+1,l0=((zone-1)*6-177)*r,p=lat*r;
+  const sp=Math.sin(p),cp=Math.cos(p),tp=Math.tan(p);
+  const N=a/Math.sqrt(1-e2*sp*sp),T=tp*tp,C=ep2*cp*cp,A=cp*(lon*r-l0);
+  const M=a*((1-e2/4-3*e4/64-5*e6/256)*p-(3*e2/8+3*e4/32+45*e6/1024)*Math.sin(2*p)+(15*e4/256+45*e6/1024)*Math.sin(4*p)-(35*e6/3072)*Math.sin(6*p));
+  const x=k0*N*(A+(1-T+C)*A**3/6+(5-18*T+T*T+72*C-58*ep2)*A**5/120)+500000;
+  let y=k0*(M+N*tp*(A*A/2+(5-T+9*C+4*C*C)*A**4/24+(61-58*T+T*T+600*C-330*ep2)*A**6/720));
+  if(lat<0)y+=10000000;
+  return{zone:zone+(lat<0?'S':'N'),e:x,n:y}}
+
+/* ---------- Código: prefijo fijo + número sin repetir ---------- */
+const codeOf=n=>PREF+String(n).padStart(3,'0');
+function numOf(c){const m=/^SJ-?(\d+)$/i.exec(String(c??'').trim());return m?parseInt(m[1],10):null}
+function used(){const u=new Set();for(const r of R){if(r.id===editId)continue;const n=numOf(r.codigo);if(n!=null)u.add(n)}return u}
+function nextFree(n,u=used()){n=Math.max(1,n);while(u.has(n))n++;return n}
+function suggest(){const u=used();let m=0;for(const n of u)if(n>=cfg.ini&&n>m)m=n;return nextFree(m?m+1:cfg.ini,u)}
+function dupOf(c){const n=numOf(c),lc=c.toLowerCase();
+  return R.find(r=>r.id!==editId&&(r.codigo.toLowerCase()===lc||(n!=null&&numOf(r.codigo)===n)))||null}
+let legacy=null; /* código antiguo sin el formato SJ-número, solo al editar */
+function setNum(n){$('#codNum').value=n==null?'':String(n).padStart(3,'0');codeHint()}
+function codeHint(){
+  const h=$('#codHint'),raw=$('#codNum').value;let cls='',t;
+  const use=n=>` <button type="button" data-n="${n}">Usar ${esc(codeOf(n))}</button>`;
+  if(!raw){
+    if(editId&&legacy)t=`Se mantiene el código original ${esc(legacy)}.`;
+    else{const s=suggest();t=`Escriba el número.`+use(s)}}
+  else{const n=parseInt(raw,10),c=codeOf(n),d=n>0?dupOf(c):null;
+    if(!(n>0)){t='El número debe ser mayor que cero.';cls='bad'}
+    else if(d){t=`${esc(c)} ya está registrado (${esc(EST[d.estado])}, ${esc(d.fecha_hora.slice(0,10))}).`+use(nextFree(n));cls='bad'}
+    else if(editId&&numOf((R.find(r=>r.id===editId)||{}).codigo)===n)t=`${esc(c)} es el código actual de este registro.`;
+    else{t=`${esc(c)} disponible.`;cls='good'}}
+  h.className='hint'+(cls?' '+cls:'');h.innerHTML=t}
+$('#codNum').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'').slice(0,5);if(v!==e.target.value)e.target.value=v;codeHint()});
+/* ---------- Localidad (lista del marco) ---------- */
+let locBefore=null;
+$('#loc').innerHTML='<option value="">Seleccione la localidad</option>'+[0,1].map(k=>`<optgroup label="${esc(clsTxt(k))}">`+
+  LOCS.filter(x=>x[2]===k).map(([c])=>`<option value="${c}">${esc(locTxt(c))}</option>`).join('')+'</optgroup>').join('');
+function locHint(rec){const h=$('#locHint'),l=LOC[$('#loc').value];
+  if(l){h.className='hint';h.textContent='Clasificación (marco): '+clsTxt(l.k)}
+  else if(rec&&rec.sector){h.className='hint bad';h.textContent=`Registro anterior: «${rec.sector}». Seleccione la localidad del marco.`}
+  else{h.className='hint';h.textContent='Se mantiene seleccionada para los puntos siguientes.'}}
+$('#loc').addEventListener('change',()=>{locHint();if(!editId){cfg.loc=$('#loc').value;persist()}if(LOC[$('#loc').value])fmsg('')});
+$('#codHint').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setNum(+b.dataset.n);fmsg('')}});
+
+/* ---------- GPS ---------- */
+let wid=null,buf=[],last=null,wake=null,editId=null,tab='registros',sel=null;
+function fix(){
+  const now=Date.now();if(!last||now-last.t>60000)return null;
+  /* Mejor lectura de la ventana, descartando las que no calzan con la posición actual (p. ej., tomadas en la casa anterior) */
+  const c=buf.filter(x=>now-x.t<=cfg.win*1000&&dist(x,last)<=x.acc+last.acc);
+  if(!c.includes(last))c.push(last);
+  const b=c.reduce((m,x)=>x.acc<m.acc?x:m);return{...b,n:c.length,method:'GPS'}}
+function gmsg(t){const g=$('#gmsg');g.textContent=t;g.hidden=!t}
+function startGPS(){
+  if(!('geolocation' in navigator)){gmsg('Este navegador no ofrece geolocalización.');return}
+  gmsg(window.isSecureContext?'':'El GPS solo funciona si la herramienta se abre desde una dirección https://. Abierta como archivo o dentro de una vista previa, el navegador bloquea la ubicación.');
+  wid=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+  $('#gpsBtn').textContent='Detener GPS';$('#gpsBtn').classList.add('on');lockScreen();paintGPS()}
+function stopGPS(){
+  if(wid!==null)navigator.geolocation.clearWatch(wid);
+  wid=null;buf=[];last=null;$('#gpsBtn').textContent='Iniciar GPS';$('#gpsBtn').classList.remove('on');
+  try{if(wake)wake.release()}catch(e){}wake=null;paintGPS()}
+function onPos(p){const c=p.coords;
+  last={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,t:Date.now()};
+  buf.push(last);buf=buf.filter(x=>Date.now()-x.t<=120000);gmsg('');paintGPS()}
+function onErr(e){
+  const m={1:'Permiso de ubicación denegado. Habilítelo para este sitio en la configuración del navegador y vuelva a iniciar el GPS.',2:'Ubicación no disponible. Revise que la ubicación del teléfono esté activada y en modo de alta precisión.',3:'Sin señal GPS todavía. Siga esperando, de preferencia a cielo abierto y lejos de árboles altos.'};
+  gmsg(m[e.code]||String(e.message||'Error de ubicación'));if(e.code===1)stopGPS()}
+async function lockScreen(){try{if('wakeLock' in navigator&&wid!==null&&document.visibilityState==='visible')wake=await navigator.wakeLock.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wid!==null)lockScreen()});
+
+function quality(acc){
+  if(acc<=10)return['ok','Buena'];
+  if(acc<=cfg.umbral)return['mid','Aceptable'];
+  return['bad','Débil: espere o busque cielo abierto']}
+function paintGPS(){
+  const f=fix(),acc=$('#acc'),q=$('#q'),mb=$('#mb'),co=$('#coord');
+  if(!f){acc.textContent='—';q.textContent=wid===null?'GPS detenido':'Buscando señal…';q.className='q';mb.style.width='0';mb.className='';co.textContent='Sin posición'}
+  else{
+    const[k,t]=quality(f.acc),age=last?Math.round((Date.now()-last.t)/1000):0;
+    acc.textContent='± '+Math.round(f.acc)+' m';
+    q.textContent=t+(age>5?' · sin lecturas nuevas hace '+age+' s':'');q.className='q '+k;
+    mb.style.width=Math.max(4,Math.min(100,100-(f.acc-3)*2))+'%';mb.className=k;
+    co.textContent=f.lat.toFixed(6)+', '+f.lon.toFixed(6)+(f.alt!=null?' · altitud '+Math.round(f.alt)+' m':'')}
+  const b=$('#mark'),low=!!f&&f.acc>cfg.umbral;
+  if(editId){b.disabled=false;b.textContent='Guardar cambios';b.classList.remove('low')}
+  else{b.disabled=!f;b.textContent=!f?'Esperando posición':low?'Marcar con precisión baja':'Marcar punto';b.classList.toggle('low',low)}
+  /* Sin restricción ni aviso por distancia: se puede marcar en el mismo lugar que un punto anterior. */
+  drawPreview();
+  if(tab==='croquis')drawMap()}
+setInterval(()=>{if(wid!==null)paintGPS()},1000);
+
+/* ---------- Formulario ---------- */
+function setSeg(id,v){const el=$(id);el.dataset.v=v||'';
+  for(const b of el.querySelectorAll('button')){const on=b.dataset.v===v;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)}}
+const getSeg=id=>$(id).dataset.v||'';
+$('#est').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset.v;setSeg('#est',v);
+  if(v==='rechazo'||v==='sin_moradores')setSeg('#con','na');else if(getSeg('#con')==='na')setSeg('#con','')});
+$('#con').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setSeg('#con',b.dataset.v)});
+function fmsg(t){const m=$('#fmsg');m.textContent=t;m.hidden=!t;return false}
+function coordsOf(f){return{lat:+f.lat.toFixed(7),lon:+f.lon.toFixed(7),precision_m:f.acc==null?null:+f.acc.toFixed(1),
+  altitud_m:f.alt==null?null:+f.alt.toFixed(1),metodo:f.method,lecturas:f.n||0}}
+
+$('#f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const raw=$('#codNum').value.trim(),est=getSeg('#est'),con=getSeg('#con');let cod;
+  if(!raw){if(editId&&legacy)cod=legacy;else return fmsg('Ingrese el número de la encuesta.')}
+  else{const n=parseInt(raw,10);if(!/^\d+$/.test(raw)||!(n>0))return fmsg('El número debe ser un entero mayor que cero.');cod=codeOf(n)}
+  if(dupOf(cod)){const n=numOf(cod);return fmsg(`${cod} ya está registrado.`+(n!=null?` Use ${codeOf(nextFree(n))} o edite el registro existente.`:' Use otro número o edite el registro existente.'))}
+  if(!est)return fmsg('Indique el resultado del contacto.');
+  if(!con)return fmsg('Indique si hubo consentimiento informado.');
+  if((est==='aplicada'||est==='incompleta')&&con!=='si')return fmsg('Una encuesta aplicada o incompleta requiere consentimiento «Sí». Si la persona no aceptó participar, registre «Rechazó».');
+  const lc=$('#loc').value;if(!LOC[lc])return fmsg('Seleccione la localidad.');
+  fmsg('');
+  const base={codigo:cod,estado:est,consentimiento:con,loc_codigo:lc,localidad:LOC[lc].n,clasificacion:LOC[lc].k,sector:locTxt(lc),obs:$('#obs').value.trim()};
+  if(editId){
+    const r=R.find(x=>x.id===editId);if(!r){endEdit();return}
+    const prev={...r};Object.assign(r,base,{editado:stamp(Date.now())});
+    if($('#upd').checked){const f=fix();if(f)Object.assign(r,coordsOf(f))}
+    persist();endEdit();render();toast('Cambios guardados en '+cod,()=>{Object.assign(r,prev);if(!prev.editado)delete r.editado;persist();render()});return}
+  const f=fix();if(!f)return fmsg('Todavía no hay posición.');
+  const now=Date.now(),r={id:uid(),codigo:cod,ts:now,fecha_hora:stamp(now),...coordsOf(f),...base,encuestador:cfg.enc};
+  R.push(r);persist();
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(err){}
+  $('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
+  toast(`${cod} marcado (± ${Math.round(f.acc)} m)`,()=>askKey(`¿Deshacer el registro ${cod}? Se borrará. Ingrese la clave para confirmar.`,'Borrar',()=>{
+    R=R.filter(x=>x.id!==r.id);persist();if(!editId)setNum(numOf(cod));render();toast(cod+' borrado.')}))});
+
+function startEdit(id){const r=R.find(x=>x.id===id);if(!r)return;editId=id;
+  const n=numOf(r.codigo);legacy=n==null?r.codigo:null;setNum(n);setSeg('#est',r.estado);setSeg('#con',r.consentimiento);if(locBefore===null)locBefore=$('#loc').value;$('#loc').value=LOC[r.loc_codigo]?r.loc_codigo:'';locHint(r);$('#obs').value=r.obs||'';
+  $('#editBan').textContent=`Editando ${r.codigo}. Las coordenadas no cambian salvo que marque la casilla.`;
+  $('#editBan').hidden=false;$('#updWrap').hidden=false;$('#upd').checked=false;$('#cancelEdit').hidden=false;fmsg('');
+  paintGPS();$('#f').scrollIntoView({behavior:'smooth',block:'start'})}
+function endEdit(){editId=null;legacy=null;if(locBefore!==null){$('#loc').value=locBefore;locBefore=null;locHint()}$('#editBan').hidden=true;$('#updWrap').hidden=true;$('#cancelEdit').hidden=true;
+  setNum(suggest());$('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');fmsg('');paintGPS()}
+$('#cancelEdit').addEventListener('click',endEdit);
+function del(id){const i=R.findIndex(x=>x.id===id);if(i<0)return;const[r]=R.splice(i,1);persist();
+  if(editId===id)endEdit();render();toast(r.codigo+' eliminado',()=>{R.splice(Math.min(i,R.length),0,r);persist();render()})}
+
+$('#gpsBtn').addEventListener('click',()=>wid===null?startGPS():stopGPS());
+
+/* ---------- Listado y resumen ---------- */
+function item(r){
+  const osm=`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lon}#map=18/${r.lat}/${r.lon}`,id=esc(r.id);
+  return `<li class="rec"><div class="rh"><b>${esc(r.codigo)}</b><span class="chip ${esc(r.estado)}">${esc(EST[r.estado])}</span><span class="tm">${esc(r.fecha_hora.slice(0,10))} ${esc(r.fecha_hora.slice(11,16))}</span></div>
+  <div class="rm">${r.sector?esc(r.sector)+' · ':''}${r.precision_m==null?'manual':'± '+Math.round(r.precision_m)+' m'} · ${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}${r.consentimiento==='si'?' · consentimiento sí':''}</div>
+  ${r.obs?`<div class="ro">${esc(r.obs)}</div>`:''}
+  <div class="ra"><a href="${osm}" target="_blank" rel="noopener">Ver en mapa</a><button type="button" data-ed="${id}">Editar</button><button type="button" data-del="${id}">Borrar</button></div></li>`}
+function render(){
+  mapVer++;
+  const c={aplicada:0,incompleta:0,rechazo:0,sin_moradores:0};for(const r of R)c[r.estado]=(c[r.estado]||0)+1;
+  $('#stats').innerHTML=Object.keys(c).map(k=>`<div class="${k}"><b>${c[k]}</b><span>${EST[k]}</span></div>`).join('');
+  const hoy=R.filter(r=>r.fecha_hora.slice(0,10)===today()).length;
+  $('#who').textContent=(cfg.enc?cfg.enc+' · ':'')+R.length+(R.length===1?' registro':' registros')+' · '+hoy+' hoy';
+  const pend=R.filter(r=>r.ts>cfg.lastExport).length,bk=$('#bk');
+  bk.textContent=pend?pend+' sin respaldo':'Respaldo al día';bk.classList.toggle('pend',pend>0);
+  const qy=$('#buscar').value.trim().toLowerCase();
+  const L=R.filter(r=>!qy||(r.codigo+' '+(r.sector||'')+' '+(r.obs||'')).toLowerCase().includes(qy)).sort((a,b)=>b.ts-a.ts);
+  $('#lista').innerHTML=L.length?L.map(item).join(''):`<li class="empty">${R.length?'Sin coincidencias.':'Aún no hay puntos. Inicie el GPS, espere una precisión aceptable y marque la primera encuesta.'}</li>`;
+  codeHint();paintGPS()}
+$('#buscar').addEventListener('input',render);
+$('#lista').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ed)startEdit(b.dataset.ed);
+  else if(b.dataset.del){const r=R.find(x=>x.id===b.dataset.del);
+    if(r)askKey(`¿Borrar el registro ${r.codigo}? Ingrese la clave para confirmar.`,'Borrar',()=>del(r.id))}});
+
+/* ---------- Croquis ---------- */
+const COL={aplicada:'var(--ok)',incompleta:'var(--warn)',rechazo:'var(--bad)',sin_moradores:'var(--na)'};
+function nice(m){const p=10**Math.floor(Math.log10(m)),d=m/p;return(d>=5?5:d>=2?2:1)*p}
+let mapVer=0,mapKey='';
+function drawMap(){
+  const s=$('#map'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const f=wid!==null?fix():null;
+  if(!R.length&&!f){mapKey='';s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Sin puntos todavía</text>`;return}
+  const o=R.length?R[0]:f,lat0=o.lat,lon0=o.lon;
+  const kx=111320*Math.cos(lat0*Math.PI/180),ky=110540,xy=p=>[(p.lon-lon0)*kx,(p.lat-lat0)*ky];
+  let x1=Infinity,x2=-Infinity,y1=Infinity,y2=-Infinity;
+  for(const r of R){const[x,y]=xy(r);x1=Math.min(x1,x);x2=Math.max(x2,x);y1=Math.min(y1,y);y2=Math.max(y2,y)}
+  if(f){const[x,y]=xy(f),c=25;x1=Math.min(x1,Math.floor(x/c)*c);x2=Math.max(x2,Math.ceil(x/c)*c);y1=Math.min(y1,Math.floor(y/c)*c);y2=Math.max(y2,Math.ceil(y/c)*c)}
+  const pd=30,bh=H-40,sc=Math.min((W-2*pd)/Math.max(x2-x1,60),(bh-2*pd)/Math.max(y2-y1,60)),cx=(x1+x2)/2,cy=(y1+y2)/2;
+  const P=p=>{const[x,y]=xy(p);return[W/2+(x-cx)*sc,bh/2-(y-cy)*sc]};
+  const key=[mapVer,sel,W,H,x1,x2,y1,y2].join('|');
+  if(key!==mapKey){
+    mapKey=key;let g='';
+    for(const r of R){const[x,y]=P(r),ra=(r.precision_m||0)*sc;
+      if(ra>7)g+=`<circle cx="${x}" cy="${y}" r="${ra}" fill="${COL[r.estado]}" opacity=".12" pointer-events="none"/>`}
+    for(const r of R){const[x,y]=P(r),on=sel===r.id;
+      g+=`<circle cx="${x}" cy="${y}" r="${on?10:8}" fill="${COL[r.estado]}" stroke="var(--bg)" stroke-width="2" data-id="${esc(r.id)}" style="cursor:pointer"/>`;
+      if(on)g+=`<circle cx="${x}" cy="${y}" r="15" fill="none" stroke="var(--ink)" stroke-width="2" pointer-events="none"/>`}
+    const m=nice((W*0.3)/sc),bw=m*sc;
+    g+=`<path d="M16 ${H-16}v-6M16 ${H-16}h${bw}v-6" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="${22+bw}" y="${H-14}" fill="var(--ink)" font-size="13">${m>=1000?m/1000+' km':m+' m'}</text>`;
+    g+=`<text x="${W-18}" y="26" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">N</text><path d="M${W-18} 32v18M${W-23} 37l5-5 5 5" stroke="var(--ink)" stroke-width="2" fill="none"/><g id="cur" pointer-events="none"></g>`;
+    s.innerHTML=g}
+  const cur=s.querySelector('#cur');if(!cur)return;
+  if(f){const[x,y]=P(f);cur.innerHTML=`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="var(--acc)" stroke-width="3"/><path d="M${x-15} ${y}h8M${x+7} ${y}h8M${x} ${y-15}v8M${x} ${y+7}v8" stroke="var(--acc)" stroke-width="3"/>`}
+  else cur.innerHTML=''}
+$('#map').addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.id;sel=id||null;const r=R.find(x=>x.id===sel);
+  $('#selInfo').textContent=r?`${r.codigo} · ${EST[r.estado]} · ${r.fecha_hora.slice(0,10)} ${r.fecha_hora.slice(11,16)}${r.sector?' · '+r.sector:''}`:'Toque un punto para ver su código.';drawMap()});
+const ro=new ResizeObserver(()=>{if(tab==='croquis')drawMap()});ro.observe($('#map'));
+
+/* ---------- Vista previa del punto a marcar ----------
+   Mapa centrado en la lectura que se guardará. El fondo (teselas) necesita internet;
+   sin conexión, los puntos y la escala se siguen dibujando sobre fondo liso. */
+const TL={
+  sat:{max:18,u:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+    a:'Imágenes: Esri, Maxar, Earthstar Geographics'},
+  osm:{max:19,u:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+    a:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>'}};
+const ZMIN=10,ZMAX=20;
+if(!['sat','osm','no'].includes(cfg.pvL))cfg.pvL='sat';
+cfg.pvZ=Math.min(ZMAX,Math.max(ZMIN,Math.round(Number(cfg.pvZ))||18));
+const pvTiles=new Map();
+function wpx(lat,lon,z){const s=256*2**z,la=Math.max(-85.05,Math.min(85.05,lat))*Math.PI/180;
+  return[(lon+180)/360*s,(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*s]}
+function pvTarget(){
+  const r=editId?R.find(x=>x.id===editId):null;
+  if(r&&!$('#upd').checked)return{p:{lat:r.lat,lon:r.lon,acc:r.precision_m},t:'Ubicación guardada de '+r.codigo};
+  return{p:wid!==null?fix():null,t:r?'Nueva ubicación de '+r.codigo+' (lectura actual)':'Vista previa del punto a marcar'}}
+function pvStat(){let ok=0,err=0;
+  for(const im of pvTiles.values()){if(im.dataset.s==='ok')ok++;else if(im.dataset.s==='err')err++}
+  const off=err>0&&!ok;$('#pvS').hidden=!off;$('#pvA').hidden=!TL[cfg.pvL]||!pvTiles.size||off}
+function pvClear(){for(const im of pvTiles.values())im.remove();pvTiles.clear();pvStat()}
+function drawPreview(){
+  const box=$('#pv'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  const{p,t}=pvTarget(),L=TL[cfg.pvL],g=$('#pvG'),z=cfg.pvZ;
+  $('#pvTit').textContent=t;$('#pvA').innerHTML=L?L.a:'';
+  $('#pvIn').disabled=z>=ZMAX;$('#pvOut').disabled=z<=ZMIN;
+  if(!p){pvClear();g.setAttribute('aria-label',t+': sin posición');
+    g.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">${wid===null?'Inicie el GPS para ver el punto':'Buscando señal…'}</text>`;return}
+  /* Teselas: sobre el zoom máximo de la capa se amplían las del último nivel disponible */
+  const zt=L?Math.min(z,L.max):z,ts=256*2**(z-zt);
+  const[cx,cy]=wpx(p.lat,p.lon,z),ox=Math.round(W/2-cx),oy=Math.round(H/2-cy),need=new Set();
+  if(L){const n=2**zt;
+    for(let x=Math.floor(-ox/ts);x*ts+ox<W;x++)for(let y=Math.max(0,Math.floor(-oy/ts));y<n&&y*ts+oy<H;y++){
+      const k=cfg.pvL+'/'+zt+'/'+x+'/'+y;need.add(k);let im=pvTiles.get(k);
+      if(!im){im=document.createElement('img');im.alt='';im.decoding='async';im.draggable=false;
+        im.onload=()=>{im.dataset.s='ok';pvStat()};
+        im.onerror=()=>{im.dataset.s='err';im.style.visibility='hidden';pvStat()};
+        im.src=L.u(zt,((x%n)+n)%n,y);pvTiles.set(k,im);$('#pvT').appendChild(im)}
+      im.style.width=im.style.height=ts+'px';im.style.transform=`translate(${x*ts+ox}px,${y*ts+oy}px)`}}
+  for(const[k,im]of pvTiles)if(!need.has(k)){im.remove();pvTiles.delete(k)}
+  pvStat();
+  /* Puntos ya marcados, punto a marcar con su precisión y escala */
+  const mpp=156543.03392*Math.cos(p.lat*Math.PI/180)/2**z,lab=z>=17;let s='';
+  for(const r of R){const[wx,wy]=wpx(r.lat,r.lon,z),x=wx+ox,y=wy+oy;
+    if(x<-30||y<-30||x>W+30||y>H+30)continue;
+    s+=`<circle cx="${x}" cy="${y}" r="7" fill="${COL[r.estado]}" stroke="#fff" stroke-width="2"/>`;
+    if(r.id===editId)s+=`<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#fff" stroke-width="2.5"/>`;
+    if(lab)s+=`<text x="${x+11}" y="${y+4}" class="pvx">${esc(r.codigo)}</text>`}
+  const X=W/2,Y=H/2,ra=p.acc!=null?p.acc/mpp:0;
+  if(ra>9)s+=`<circle cx="${X}" cy="${Y}" r="${ra}" fill="#ff5a1f" fill-opacity=".16" stroke="#ff5a1f" stroke-width="2"/>`;
+  const cr=`<circle cx="${X}" cy="${Y}" r="9" fill="none"/><path d="M${X-17} ${Y}h8M${X+9} ${Y}h8M${X} ${Y-17}v8M${X} ${Y+9}v8"/>`;
+  s+=`<g stroke="#fff" stroke-width="6" stroke-linecap="round">${cr}</g><g stroke="#ff5a1f" stroke-width="3" stroke-linecap="round">${cr}</g>`;
+  const m=nice(W*0.25*mpp),bw=m/mpp,sb=`M12 ${H-30}v6h${bw}v-6`;
+  s+=`<path d="${sb}" fill="none" stroke="#fff" stroke-width="5"/><path d="${sb}" fill="none" stroke="#111" stroke-width="2"/><text x="${18+bw}" y="${H-23}" class="pvx">${m>=1000?m/1000+' km':m+' m'}</text>`;
+  g.innerHTML=s;
+  g.setAttribute('aria-label',`${t}: ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`+(p.acc!=null?`, precisión ± ${Math.round(p.acc)} m`:''))}
+$('#pvIn').addEventListener('click',()=>{cfg.pvZ=Math.min(ZMAX,cfg.pvZ+1);persist();drawPreview()});
+$('#pvOut').addEventListener('click',()=>{cfg.pvZ=Math.max(ZMIN,cfg.pvZ-1);persist();drawPreview()});
+$('#pvL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  cfg.pvL=b.dataset.v;setSeg('#pvL',cfg.pvL);persist();pvClear();drawPreview()});
+$('#upd').addEventListener('change',drawPreview);
+new ResizeObserver(()=>drawPreview()).observe($('#pv'));
+
+function show(t){tab=t;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);
+  for(const p of document.querySelectorAll('.pane'))p.hidden=p.id!=='p-'+t;if(t==='croquis')drawMap()}
+$('.tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+
+/* ---------- Exportación ---------- */
+const num=(v,d)=>v==null||!isFinite(v)?'':Number(v).toFixed(d).replace('.',',');
+const safe=v=>{v=String(v??'');return /^[=+\-@\t\r]/.test(v)?"'"+v:v};
+function rows(red){return R.slice().sort((a,b)=>a.ts-b.ts).map(r=>red?{...r,lat:+r.lat.toFixed(3),lon:+r.lon.toFixed(3)}:r)}
+function csv(red){
+  const H=['codigo','fecha','hora','fecha_hora_iso','estado','consentimiento','localidad_codigo','localidad','clasificacion','clasificacion_texto','encuestador','latitud','longitud','precision_m','altitud_m','metodo','lecturas','utm_huso','utm_este','utm_norte','observaciones','editado','id'];
+  const q=v=>{v=String(v??'');return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=rows(red).map(r=>{const u=utm(r.lat,r.lon),k=red?100:1;
+    return[safe(r.codigo),r.fecha_hora.slice(0,10),r.fecha_hora.slice(11,19),r.fecha_hora,EST[r.estado],CON[r.consentimiento],r.loc_codigo||'',safe(r.localidad||r.sector||''),r.clasificacion??'',r.clasificacion!=null?CLS[r.clasificacion]:'',safe(r.encuestador),
+      num(r.lat,red?3:7),num(r.lon,red?3:7),num(r.precision_m,1),red?'':num(r.altitud_m,1),r.metodo,r.lecturas,u.zone,
+      red?num(Math.round(u.e/k)*k,0):num(u.e,1),red?num(Math.round(u.n/k)*k,0):num(u.n,1),red?'':safe(r.obs),red?'':(r.editado||''),red?'':r.id].map(q).join(';')});
+  return '﻿'+[H.join(';'),...L].join('\r\n')}
+function props(r,red){const p={codigo:r.codigo,fecha_hora:r.fecha_hora,estado:EST[r.estado],consentimiento:CON[r.consentimiento],localidad_codigo:r.loc_codigo||'',localidad:r.localidad||r.sector||'',clasificacion:r.clasificacion??null,clasificacion_texto:r.clasificacion!=null?CLS[r.clasificacion]:'',encuestador:r.encuestador||'',precision_m:r.precision_m,metodo:r.metodo};
+  if(!red)Object.assign(p,{altitud_m:r.altitud_m,lecturas:r.lecturas,observaciones:r.obs||'',id:r.id});return p}
+function geojson(red){return JSON.stringify({type:'FeatureCollection',name:'encuestas',
+  features:rows(red).map(r=>({type:'Feature',geometry:{type:'Point',coordinates:[r.lon,r.lat]},properties:props(r,red)}))},null,1)}
+function kml(red){
+  const kc={aplicada:'ff46b84c',incompleta:'ff00a5ff',rechazo:'ff2c36c0',sin_moradores:'ff807266'};
+  const st=Object.keys(kc).map(k=>`<Style id="${k}"><IconStyle><color>${kc[k]}</color><scale>1.1</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`).join('');
+  const pm=rows(red).map(r=>{const p=props(r,red);
+    return `<Placemark><name>${esc(r.codigo)}</name><styleUrl>#${r.estado}</styleUrl><ExtendedData>${Object.entries(p).map(([k,v])=>`<Data name="${k}"><value>${esc(v)}</value></Data>`).join('')}</ExtendedData><Point><coordinates>${r.lon},${r.lat},0</coordinates></Point></Placemark>`}).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Encuestas ${today()}</name>${st}\n${pm}\n</Document></kml>`}
+function makeFile(kind,red){
+  const b=`encuestas_${today()}${red?'_reducido':''}`;
+  if(kind==='csv')return new File([csv(red)],b+'.csv',{type:'text/csv'});
+  if(kind==='geojson')return new File([geojson(red)],b+'.geojson',{type:'application/geo+json'});
+  if(kind==='kml')return new File([kml(red)],b+'.kml',{type:'application/vnd.google-earth.kml+xml'});
+  return new File([JSON.stringify({app:'marcador-gps-encuestas',version:1,exportado:stamp(Date.now()),config:{enc:cfg.enc,pref:PREF,ini:cfg.ini},registros:R},null,1)],`respaldo_encuestas_${today()}.json`,{type:'application/json'})}
+function xmsg(t){const m=$('#xmsg');m.textContent=t;m.hidden=!t}
+async function out(kind,red,share){
+  if(!R.length){xmsg('No hay registros para exportar.');return}
+  const f=makeFile(kind,red);
+  if(share){
+    if(navigator.canShare&&navigator.canShare({files:[f]})){
+      try{await navigator.share({files:[f],title:f.name})}catch(e){if(e.name!=='AbortError')xmsg('No se pudo compartir: '+e.message);return}}
+    else{xmsg('Este teléfono no permite compartir ese tipo de archivo; se descargará y podrá enviarlo desde Descargas.');dl(f)}}
+  else dl(f);
+  if(!red){cfg.lastExport=Date.now();persist();render()}
+  xmsg((share?'Enviado: ':'Descargado: ')+f.name+'. Revise la carpeta Descargas del teléfono.')}
+function dl(f){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000)}
+$('#p-exportar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.x)out(b.dataset.x,b.dataset.r==='1',false);else if(b.dataset.s)out(b.dataset.s,false,true)});
+$('#shareRow').hidden=!(navigator.canShare&&navigator.share);
+
+function clean(x){
+  if(!x||typeof x!=='object')return null;
+  const lat=Number(x.lat),lon=Number(x.lon);
+  if(!x.id||!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180||!EST[x.estado])return null;
+  const n=v=>v==null||v===''||!isFinite(Number(v))?null:Number(v);
+  const r={id:String(x.id),codigo:String(x.codigo||'s/c'),ts:Number(x.ts)||0,fecha_hora:String(x.fecha_hora||stamp(Number(x.ts)||0)),lat,lon,
+    precision_m:n(x.precision_m),altitud_m:n(x.altitud_m),metodo:x.metodo==='manual'?'manual':'GPS',lecturas:Number(x.lecturas)||0,
+    estado:x.estado,consentimiento:CON[x.consentimiento]?x.consentimiento:'na',sector:String(x.sector||''),obs:String(x.obs||''),encuestador:String(x.encuestador||'')};
+  if(LOC[x.loc_codigo]){const l=LOC[x.loc_codigo];Object.assign(r,{loc_codigo:l.c,localidad:l.n,clasificacion:l.k,sector:locTxt(l.c)})}
+  if(x.editado)r.editado=String(x.editado);return r}
+$('#imp').addEventListener('change',async e=>{
+  const fl=e.target.files&&e.target.files[0];if(!fl)return;
+  try{const j=JSON.parse(await fl.text()),L=Array.isArray(j)?j:j.registros;if(!Array.isArray(L))throw new Error('no es un respaldo de esta herramienta');
+    const ck=c=>{const n=numOf(c);return n!=null?'#'+n:c.toLowerCase()};
+    const ids=new Set(R.map(r=>r.id)),codes=new Set(R.map(r=>ck(r.codigo)));let add=0,skip=0,dup=0;
+    for(const x of L){const r=clean(x);if(!r||ids.has(r.id)){skip++;continue}if(codes.has(ck(r.codigo)))dup++;
+      R.push(r);ids.add(r.id);codes.add(ck(r.codigo));add++}
+    persist();if(!editId)setNum(suggest());render();xmsg(`Importados ${add} registros; omitidos ${skip} (ya existentes o inválidos).`+(dup?` Atención: ${dup} traen un código que ya existía; revíselos.`:''))}
+  catch(err){xmsg('No se pudo leer el archivo: '+err.message)}
+  e.target.value=''});
+
+/* ---------- Ajustes ---------- */
+function fillCfg(){$('#cEnc').value=cfg.enc;$('#cIni').value=cfg.ini;$('#cUmb').value=cfg.umbral;$('#cWin').value=cfg.win}
+function numIn(id,min,max,def){const v=Number($(id).value);return isFinite(v)&&$(id).value!==''?Math.min(max,Math.max(min,Math.round(v))):def}
+for(const id of['#cEnc','#cIni','#cUmb','#cWin'])$(id).addEventListener('change',()=>{
+  const oldIni=cfg.ini;
+  cfg.enc=$('#cEnc').value.trim();cfg.ini=numIn('#cIni',1,99999,1);
+  cfg.umbral=numIn('#cUmb',3,200,20);cfg.win=numIn('#cWin',3,120,15);
+  fillCfg();persist();if(!editId&&cfg.ini!==oldIni)setNum(suggest());render()});
+
+/* ---------- Borrado con clave ---------- */
+let mAct=null;
+function askKey(text,label,act){mAct=act;$('#mtxt').textContent=text;$('#mYes').textContent=label;
+  $('#mKey').value='';$('#mErr').hidden=true;$('#modal').hidden=false;$('#mKey').focus()}
+function closeKey(){$('#modal').hidden=true;$('#mKey').value='';mAct=null}
+function confirmKey(){
+  if($('#mKey').value.trim()!==CLAVE){$('#mErr').textContent='Clave incorrecta. No se borró nada.';$('#mErr').hidden=false;$('#mKey').select();return}
+  const a=mAct;closeKey();if(a)a()}
+$('#mNo').addEventListener('click',closeKey);
+$('#mYes').addEventListener('click',confirmKey);
+$('#mKey').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirmKey()}});
+$('#modal').addEventListener('keydown',e=>{if(e.key==='Escape')closeKey()});
+$('#wipe').addEventListener('click',()=>{if(!R.length){toast('No hay registros que eliminar.');return}
+  const pend=R.filter(r=>r.ts>cfg.lastExport).length;
+  askKey(`Se eliminarán ${R.length} registros de este teléfono.`+(pend?` ${pend} no tienen respaldo exportado.`:'')+' Esta acción no se puede deshacer.','Eliminar todo',
+    ()=>{R=[];persist();endEdit();render();toast('Registros eliminados.')})});
+
+/* ---------- Listado ---------- */
+let lstOrd='codigo';
+function byCode(a,b){const x=numOf(a.codigo),y=numOf(b.codigo);
+  if(x!=null&&y!=null&&x!==y)return x-y;if(x==null&&y!=null)return 1;if(y==null&&x!=null)return -1;
+  return a.codigo.localeCompare(b.codigo)||a.ts-b.ts}
+function buildList(){
+  const L=R.slice().sort(lstOrd==='fecha'?(a,b)=>a.ts-b.ts:byCode);
+  const c={aplicada:0,incompleta:0,rechazo:0,sin_moradores:0};for(const r of R)c[r.estado]=(c[r.estado]||0)+1;
+  const now=stamp(Date.now());
+  $('#lstMeta').textContent=`Generado el ${now.slice(0,10)} a las ${now.slice(11,16)}`+(cfg.enc?` · ${cfg.enc}`:'')+
+    ` · ${R.length} ${R.length===1?'registro':'registros'} (`+Object.keys(c).map(k=>`${EST[k]}: ${c[k]}`).join(' · ')+')';
+  const H=['N.º','Código','Fecha','Hora','Resultado','Consentimiento','Localidad','Clasificación','Latitud','Longitud','Precisión','Encuestador','Observaciones'];
+  $('#lstTab').innerHTML=L.length
+    ?`<thead><tr>${H.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>`+L.map((r,i)=>`<tr><td class="n">${i+1}</td><td><b>${esc(r.codigo)}</b></td><td>${esc(r.fecha_hora.slice(0,10))}</td><td>${esc(r.fecha_hora.slice(11,16))}</td><td><span class="chip ${esc(r.estado)}">${esc(EST[r.estado])}</span></td><td>${esc(CON[r.consentimiento]||'')}</td><td class="wr">${esc(r.sector||'')}</td><td>${esc(clsTxt(r.clasificacion))}</td><td>${r.lat.toFixed(6)}</td><td>${r.lon.toFixed(6)}</td><td>${r.precision_m==null?'manual':'± '+Math.round(r.precision_m)+' m'}</td><td>${esc(r.encuestador||'')}</td><td class="ob">${esc(r.obs||'')}</td></tr>`).join('')+'</tbody>'
+    :'<tbody><tr><td class="empty">No hay registros guardados en este teléfono.</td></tr></tbody>';
+  $('#lstOrd').textContent=lstOrd==='fecha'?'Ordenar por código':'Ordenar por fecha';
+  $('#lstPrint').disabled=!L.length}
+function openList(){buildList();$('#lst').hidden=false;document.body.classList.add('lo');document.body.style.overflow='hidden';
+  try{history.pushState({lst:1},'')}catch(e){}$('#lstClose').focus()}
+function hideList(){$('#lst').hidden=true;document.body.classList.remove('lo');document.body.style.overflow='';$('#lstBtn').focus()}
+$('#lstBtn').addEventListener('click',openList);
+$('#lstClose').addEventListener('click',()=>{if(history.state&&history.state.lst)history.back();else hideList()});
+addEventListener('popstate',()=>{if(!$('#lst').hidden)hideList()});
+$('#lst').addEventListener('keydown',e=>{if(e.key==='Escape')$('#lstClose').click()});
+$('#lstOrd').addEventListener('click',()=>{lstOrd=lstOrd==='fecha'?'codigo':'fecha';buildList()});
+$('#lstPrint').addEventListener('click',()=>window.print());
+
+/* ---------- Aviso temporal ---------- */
+let tt=null,undoFn=null;
+function toast(t,u){$('#tmsg').textContent=t;undoFn=u||null;$('#tund').hidden=!u;$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>{$('#toast').hidden=true;undoFn=null},6000)}
+$('#tund').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toast').hidden=true});
+
+/* ---------- Inicio ---------- */
+if(LOC[cfg.loc])$('#loc').value=cfg.loc;locHint();
+persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');setSeg('#pvL',cfg.pvL);setNum(suggest());render();
+if(!window.isSecureContext)gmsg('Abierta así, el navegador bloqueará el GPS: la herramienta debe abrirse desde una dirección https://.');
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
