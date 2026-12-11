@@ -35,7 +35,7 @@ h2{font-size:17px;margin:22px 0 6px}
 .gps .lbl{margin-top:0}
 .acc{font-size:clamp(40px,13vw,58px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
 .q{font-size:15px;font-weight:600;margin-top:6px}
-.q.ok{color:var(--ok)}.q.mid{color:var(--warn)}.q.bad{color:var(--bad)}.q.man{color:var(--mut)}
+.q.ok{color:var(--ok)}.q.mid{color:var(--warn)}.q.bad{color:var(--bad)}
 .meter{height:8px;background:var(--line);border-radius:4px;margin:14px 0 10px;overflow:hidden}
 .meter i{display:block;height:100%;width:0;background:var(--mut);transition:width .4s}
 .meter i.ok{background:var(--ok)}.meter i.mid{background:var(--warn)}.meter i.bad{background:var(--bad)}
@@ -87,6 +87,19 @@ ul{padding:0;margin:0}
 .empty{color:var(--mut);padding:18px 0}
 .fig{position:relative;height:min(68vh,460px);border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.pv{position:relative;height:clamp(220px,40vh,320px);border:1px solid var(--line);border-radius:12px;background:var(--soft);overflow:hidden}
+.pvt{position:absolute;inset:0}
+.pvt img{position:absolute;left:0;top:0;max-width:none;user-select:none;-webkit-user-select:none}
+.pv>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pvx{font:700 12px system-ui,-apple-system,sans-serif;fill:#111;stroke:#fff;stroke-width:3px;paint-order:stroke;stroke-linejoin:round}
+.pvz{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
+.pvz button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;font-weight:700;line-height:1;padding:0}
+.pvz button:disabled{opacity:.4;cursor:default}
+.pvs{position:absolute;left:8px;top:8px;right:62px;font-size:13px;padding:6px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.pva{position:absolute;right:0;bottom:0;font-size:10px;line-height:1.3;padding:2px 6px;background:rgba(255,255,255,.8);color:#222;border-top-left-radius:6px}
+.pva a{color:inherit}
+.seg.pvl{margin-top:8px}
+.seg.pvl button{min-height:44px;font-size:15px}
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-top:8px}
 .leg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .xg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -196,18 +209,22 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
     <label class="lbl" for="obs">Observaciones (sin nombres ni datos que identifiquen a la persona)</label>
     <textarea id="obs" rows="2"></textarea>
     <label class="chk" id="updWrap" hidden><input type="checkbox" id="upd"> Reemplazar las coordenadas por la lectura actual</label>
+    <span id="pvTit" class="lbl">Vista previa del punto a marcar</span>
+    <div id="pv" class="pv">
+      <div id="pvT" class="pvt"></div>
+      <svg id="pvG" role="img" aria-label="Vista previa del punto a marcar"></svg>
+      <div id="pvS" class="pvs" hidden>Sin conexión: mapa sin fondo.</div>
+      <div class="pvz"><button type="button" id="pvIn" aria-label="Acercar">+</button><button type="button" id="pvOut" aria-label="Alejar">−</button></div>
+      <div id="pvA" class="pva"></div>
+    </div>
+    <div class="seg s3 pvl" id="pvL" role="radiogroup" aria-label="Fondo de la vista previa">
+      <button type="button" role="radio" data-v="sat">Satélite</button>
+      <button type="button" role="radio" data-v="osm">Calles</button>
+      <button type="button" role="radio" data-v="no">Sin fondo</button>
+    </div>
     <div id="fmsg" class="msg errm" role="alert" hidden></div>
     <button id="mark" class="btn" type="submit" disabled>Esperando posición</button>
     <button id="cancelEdit" class="btn3" type="button" hidden>Cancelar edición</button>
-    <details>
-      <summary>Sin señal: ingresar coordenadas a mano</summary>
-      <p class="note">Grados decimales (WGS84), por ejemplo leídos en otra aplicación o en un GPS de mano. Se usan solo para el próximo punto.</p>
-      <div class="two">
-        <div><label class="lbl" for="mlat">Latitud</label><input id="mlat" inputmode="decimal" placeholder="-37.170000"></div>
-        <div><label class="lbl" for="mlon">Longitud</label><input id="mlon" inputmode="decimal" placeholder="-72.940000"></div>
-      </div>
-      <div class="two" style="margin-top:10px"><button id="manBtn" class="btn3" type="button">Usar estas coordenadas</button><button id="manClr" class="btn3" type="button">Descartar</button></div>
-    </details>
   </form>
 
   <div class="stats" id="stats"></div>
@@ -269,6 +286,7 @@ footer{font-size:13px;color:var(--mut);margin-top:34px;border-top:1px solid var(
       <div><label class="lbl" for="cWin">Ventana de lectura (s)</label><input id="cWin" type="number" inputmode="numeric" min="3" max="120"></div>
     </div>
     <p class="note">Todos los códigos llevan el prefijo fijo SJ-. Este teléfono no permite repetir un número, pero no ve los de otros teléfonos: si varias personas encuestan, asigne a cada una un tramo (por ejemplo, desde 1, desde 201 y desde 401). Se pueden marcar varios puntos en el mismo lugar, por ejemplo, varios adultos de una vivienda. Al marcar, se guarda la lectura más precisa obtenida dentro de la ventana de lectura.</p>
+    <p class="note">La vista previa con fondo «Satélite» o «Calles» descarga imágenes de la zona desde servidores externos (Esri u OpenStreetMap), que pueden registrar el sector consultado. Con «Sin fondo» no sale ningún dato del teléfono.</p>
     <button id="wipe" class="btn3 danger" type="button">Eliminar todos los registros de este teléfono</button>
   </section>
 
@@ -316,7 +334,7 @@ const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().
 let canStore=true;
 function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){canStore=false;return d}}
 let R=load(K,[]);
-let cfg=Object.assign({enc:'',ini:1,umbral:20,win:15,lastExport:0},load(KC,{}));
+let cfg=Object.assign({enc:'',ini:1,umbral:20,win:15,lastExport:0,pvZ:18,pvL:'sat'},load(KC,{}));
 delete cfg.pref;delete cfg.dist;
 function persist(){try{localStorage.setItem(K,JSON.stringify(R));localStorage.setItem(KC,JSON.stringify(cfg))}catch(e){canStore=false}$('#warnStore').hidden=canStore}
 
@@ -373,9 +391,8 @@ $('#loc').addEventListener('change',()=>{locHint();if(!editId){cfg.loc=$('#loc')
 $('#codHint').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setNum(+b.dataset.n);fmsg('')}});
 
 /* ---------- GPS ---------- */
-let wid=null,buf=[],last=null,manual=null,wake=null,editId=null,tab='registros',sel=null;
+let wid=null,buf=[],last=null,wake=null,editId=null,tab='registros',sel=null;
 function fix(){
-  if(manual)return manual;
   const now=Date.now();if(!last||now-last.t>60000)return null;
   /* Mejor lectura de la ventana, descartando las que no calzan con la posición actual (p. ej., tomadas en la casa anterior) */
   const c=buf.filter(x=>now-x.t<=cfg.win*1000&&dist(x,last)<=x.acc+last.acc);
@@ -401,7 +418,6 @@ async function lockScreen(){try{if('wakeLock' in navigator&&wid!==null&&document
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&wid!==null)lockScreen()});
 
 function quality(acc){
-  if(acc==null)return['man','Coordenadas ingresadas a mano'];
   if(acc<=10)return['ok','Buena'];
   if(acc<=cfg.umbral)return['mid','Aceptable'];
   return['bad','Débil: espere o busque cielo abierto']}
@@ -410,16 +426,17 @@ function paintGPS(){
   if(!f){acc.textContent='—';q.textContent=wid===null?'GPS detenido':'Buscando señal…';q.className='q';mb.style.width='0';mb.className='';co.textContent='Sin posición'}
   else{
     const[k,t]=quality(f.acc),age=last?Math.round((Date.now()-last.t)/1000):0;
-    acc.textContent=f.acc==null?'Manual':'± '+Math.round(f.acc)+' m';
-    q.textContent=t+(f.method==='GPS'&&age>5?' · sin lecturas nuevas hace '+age+' s':'');q.className='q '+k;
-    mb.style.width=(f.acc==null?100:Math.max(4,Math.min(100,100-(f.acc-3)*2)))+'%';mb.className=k;
+    acc.textContent='± '+Math.round(f.acc)+' m';
+    q.textContent=t+(age>5?' · sin lecturas nuevas hace '+age+' s':'');q.className='q '+k;
+    mb.style.width=Math.max(4,Math.min(100,100-(f.acc-3)*2))+'%';mb.className=k;
     co.textContent=f.lat.toFixed(6)+', '+f.lon.toFixed(6)+(f.alt!=null?' · altitud '+Math.round(f.alt)+' m':'')}
-  const b=$('#mark'),low=!!f&&f.acc!=null&&f.acc>cfg.umbral;
+  const b=$('#mark'),low=!!f&&f.acc>cfg.umbral;
   if(editId){b.disabled=false;b.textContent='Guardar cambios';b.classList.remove('low')}
   else{b.disabled=!f;b.textContent=!f?'Esperando posición':low?'Marcar con precisión baja':'Marcar punto';b.classList.toggle('low',low)}
   /* Sin restricción ni aviso por distancia: se puede marcar en el mismo lugar que un punto anterior. */
+  drawPreview();
   if(tab==='croquis')drawMap()}
-setInterval(()=>{if(wid!==null||manual)paintGPS()},1000);
+setInterval(()=>{if(wid!==null)paintGPS()},1000);
 
 /* ---------- Formulario ---------- */
 function setSeg(id,v){const el=$(id);el.dataset.v=v||'';
@@ -451,10 +468,10 @@ $('#f').addEventListener('submit',e=>{
     persist();endEdit();render();toast('Cambios guardados en '+cod,()=>{Object.assign(r,prev);if(!prev.editado)delete r.editado;persist();render()});return}
   const f=fix();if(!f)return fmsg('Todavía no hay posición.');
   const now=Date.now(),r={id:uid(),codigo:cod,ts:now,fecha_hora:stamp(now),...coordsOf(f),...base,encuestador:cfg.enc};
-  R.push(r);manual=null;persist();
+  R.push(r);persist();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(err){}
   $('#obs').value='';setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
-  toast(`${cod} marcado (${f.acc==null?'coordenadas manuales':'± '+Math.round(f.acc)+' m'})`,()=>askKey(`¿Deshacer el registro ${cod}? Se borrará. Ingrese la clave para confirmar.`,'Borrar',()=>{
+  toast(`${cod} marcado (± ${Math.round(f.acc)} m)`,()=>askKey(`¿Deshacer el registro ${cod}? Se borrará. Ingrese la clave para confirmar.`,'Borrar',()=>{
     R=R.filter(x=>x.id!==r.id);persist();if(!editId)setNum(numOf(cod));render();toast(cod+' borrado.')}))});
 
 function startEdit(id){const r=R.find(x=>x.id===id);if(!r)return;editId=id;
@@ -468,12 +485,6 @@ $('#cancelEdit').addEventListener('click',endEdit);
 function del(id){const i=R.findIndex(x=>x.id===id);if(i<0)return;const[r]=R.splice(i,1);persist();
   if(editId===id)endEdit();render();toast(r.codigo+' eliminado',()=>{R.splice(Math.min(i,R.length),0,r);persist();render()})}
 
-$('#manBtn').addEventListener('click',()=>{
-  const p=v=>Number(String(v).trim().replace(',','.')),lat=p($('#mlat').value),lon=p($('#mlon').value);
-  if(!$('#mlat').value.trim()||!$('#mlon').value.trim()||!isFinite(lat)||!isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)
-    return fmsg('Coordenadas no válidas. Use grados decimales; en Chile, latitud y longitud son negativas.');
-  manual={lat,lon,acc:null,alt:null,t:Date.now(),n:0,method:'manual'};fmsg('');paintGPS()});
-$('#manClr').addEventListener('click',()=>{manual=null;$('#mlat').value='';$('#mlon').value='';paintGPS()});
 $('#gpsBtn').addEventListener('click',()=>wid===null?startGPS():stopGPS());
 
 /* ---------- Listado y resumen ---------- */
@@ -507,7 +518,7 @@ function nice(m){const p=10**Math.floor(Math.log10(m)),d=m/p;return(d>=5?5:d>=2?
 let mapVer=0,mapKey='';
 function drawMap(){
   const s=$('#map'),W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
-  const f=(wid!==null||manual)?fix():null;
+  const f=wid!==null?fix():null;
   if(!R.length&&!f){mapKey='';s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">Sin puntos todavía</text>`;return}
   const o=R.length?R[0]:f,lat0=o.lat,lon0=o.lon;
   const kx=111320*Math.cos(lat0*Math.PI/180),ky=110540,xy=p=>[(p.lon-lon0)*kx,(p.lat-lat0)*ky];
@@ -534,6 +545,70 @@ function drawMap(){
 $('#map').addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.id;sel=id||null;const r=R.find(x=>x.id===sel);
   $('#selInfo').textContent=r?`${r.codigo} · ${EST[r.estado]} · ${r.fecha_hora.slice(0,10)} ${r.fecha_hora.slice(11,16)}${r.sector?' · '+r.sector:''}`:'Toque un punto para ver su código.';drawMap()});
 const ro=new ResizeObserver(()=>{if(tab==='croquis')drawMap()});ro.observe($('#map'));
+
+/* ---------- Vista previa del punto a marcar ----------
+   Mapa centrado en la lectura que se guardará. El fondo (teselas) necesita internet;
+   sin conexión, los puntos y la escala se siguen dibujando sobre fondo liso. */
+const TL={
+  sat:{max:18,u:(z,x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+    a:'Imágenes: Esri, Maxar, Earthstar Geographics'},
+  osm:{max:19,u:(z,x,y)=>`https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+    a:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores de OpenStreetMap</a>'}};
+const ZMIN=10,ZMAX=20;
+if(!['sat','osm','no'].includes(cfg.pvL))cfg.pvL='sat';
+cfg.pvZ=Math.min(ZMAX,Math.max(ZMIN,Math.round(Number(cfg.pvZ))||18));
+const pvTiles=new Map();
+function wpx(lat,lon,z){const s=256*2**z,la=Math.max(-85.05,Math.min(85.05,lat))*Math.PI/180;
+  return[(lon+180)/360*s,(1-Math.log(Math.tan(la)+1/Math.cos(la))/Math.PI)/2*s]}
+function pvTarget(){
+  const r=editId?R.find(x=>x.id===editId):null;
+  if(r&&!$('#upd').checked)return{p:{lat:r.lat,lon:r.lon,acc:r.precision_m},t:'Ubicación guardada de '+r.codigo};
+  return{p:wid!==null?fix():null,t:r?'Nueva ubicación de '+r.codigo+' (lectura actual)':'Vista previa del punto a marcar'}}
+function pvStat(){let ok=0,err=0;
+  for(const im of pvTiles.values()){if(im.dataset.s==='ok')ok++;else if(im.dataset.s==='err')err++}
+  const off=err>0&&!ok;$('#pvS').hidden=!off;$('#pvA').hidden=!TL[cfg.pvL]||!pvTiles.size||off}
+function pvClear(){for(const im of pvTiles.values())im.remove();pvTiles.clear();pvStat()}
+function drawPreview(){
+  const box=$('#pv'),W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;
+  const{p,t}=pvTarget(),L=TL[cfg.pvL],g=$('#pvG'),z=cfg.pvZ;
+  $('#pvTit').textContent=t;$('#pvA').innerHTML=L?L.a:'';
+  $('#pvIn').disabled=z>=ZMAX;$('#pvOut').disabled=z<=ZMIN;
+  if(!p){pvClear();g.setAttribute('aria-label',t+': sin posición');
+    g.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mut)" font-size="15">${wid===null?'Inicie el GPS para ver el punto':'Buscando señal…'}</text>`;return}
+  /* Teselas: sobre el zoom máximo de la capa se amplían las del último nivel disponible */
+  const zt=L?Math.min(z,L.max):z,ts=256*2**(z-zt);
+  const[cx,cy]=wpx(p.lat,p.lon,z),ox=Math.round(W/2-cx),oy=Math.round(H/2-cy),need=new Set();
+  if(L){const n=2**zt;
+    for(let x=Math.floor(-ox/ts);x*ts+ox<W;x++)for(let y=Math.max(0,Math.floor(-oy/ts));y<n&&y*ts+oy<H;y++){
+      const k=cfg.pvL+'/'+zt+'/'+x+'/'+y;need.add(k);let im=pvTiles.get(k);
+      if(!im){im=document.createElement('img');im.alt='';im.decoding='async';im.draggable=false;
+        im.onload=()=>{im.dataset.s='ok';pvStat()};
+        im.onerror=()=>{im.dataset.s='err';im.style.visibility='hidden';pvStat()};
+        im.src=L.u(zt,((x%n)+n)%n,y);pvTiles.set(k,im);$('#pvT').appendChild(im)}
+      im.style.width=im.style.height=ts+'px';im.style.transform=`translate(${x*ts+ox}px,${y*ts+oy}px)`}}
+  for(const[k,im]of pvTiles)if(!need.has(k)){im.remove();pvTiles.delete(k)}
+  pvStat();
+  /* Puntos ya marcados, punto a marcar con su precisión y escala */
+  const mpp=156543.03392*Math.cos(p.lat*Math.PI/180)/2**z,lab=z>=17;let s='';
+  for(const r of R){const[wx,wy]=wpx(r.lat,r.lon,z),x=wx+ox,y=wy+oy;
+    if(x<-30||y<-30||x>W+30||y>H+30)continue;
+    s+=`<circle cx="${x}" cy="${y}" r="7" fill="${COL[r.estado]}" stroke="#fff" stroke-width="2"/>`;
+    if(r.id===editId)s+=`<circle cx="${x}" cy="${y}" r="12" fill="none" stroke="#fff" stroke-width="2.5"/>`;
+    if(lab)s+=`<text x="${x+11}" y="${y+4}" class="pvx">${esc(r.codigo)}</text>`}
+  const X=W/2,Y=H/2,ra=p.acc!=null?p.acc/mpp:0;
+  if(ra>9)s+=`<circle cx="${X}" cy="${Y}" r="${ra}" fill="#ff5a1f" fill-opacity=".16" stroke="#ff5a1f" stroke-width="2"/>`;
+  const cr=`<circle cx="${X}" cy="${Y}" r="9" fill="none"/><path d="M${X-17} ${Y}h8M${X+9} ${Y}h8M${X} ${Y-17}v8M${X} ${Y+9}v8"/>`;
+  s+=`<g stroke="#fff" stroke-width="6" stroke-linecap="round">${cr}</g><g stroke="#ff5a1f" stroke-width="3" stroke-linecap="round">${cr}</g>`;
+  const m=nice(W*0.25*mpp),bw=m/mpp,sb=`M12 ${H-30}v6h${bw}v-6`;
+  s+=`<path d="${sb}" fill="none" stroke="#fff" stroke-width="5"/><path d="${sb}" fill="none" stroke="#111" stroke-width="2"/><text x="${18+bw}" y="${H-23}" class="pvx">${m>=1000?m/1000+' km':m+' m'}</text>`;
+  g.innerHTML=s;
+  g.setAttribute('aria-label',`${t}: ${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`+(p.acc!=null?`, precisión ± ${Math.round(p.acc)} m`:''))}
+$('#pvIn').addEventListener('click',()=>{cfg.pvZ=Math.min(ZMAX,cfg.pvZ+1);persist();drawPreview()});
+$('#pvOut').addEventListener('click',()=>{cfg.pvZ=Math.max(ZMIN,cfg.pvZ-1);persist();drawPreview()});
+$('#pvL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  cfg.pvL=b.dataset.v;setSeg('#pvL',cfg.pvL);persist();pvClear();drawPreview()});
+$('#upd').addEventListener('change',drawPreview);
+new ResizeObserver(()=>drawPreview()).observe($('#pv'));
 
 function show(t){tab=t;for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);
   for(const p of document.querySelectorAll('.pane'))p.hidden=p.id!=='p-'+t;if(t==='croquis')drawMap()}
@@ -665,7 +740,7 @@ $('#tund').addEventListener('click',()=>{if(undoFn)undoFn();undoFn=null;$('#toas
 
 /* ---------- Inicio ---------- */
 if(LOC[cfg.loc])$('#loc').value=cfg.loc;locHint();
-persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');setNum(suggest());render();
+persist();fillCfg();setSeg('#est','aplicada');setSeg('#con','');setSeg('#pvL',cfg.pvL);setNum(suggest());render();
 if(!window.isSecureContext)gmsg('Abierta así, el navegador bloqueará el GPS: la herramienta debe abrirse desde una dirección https://.');
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

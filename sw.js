@@ -1,5 +1,5 @@
 /* Permite abrir el marcador sin señal después de la primera carga con internet */
-const C = 'marcador-gps-v4';
+const C = 'marcador-gps-v5';
 const F = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
